@@ -28,7 +28,7 @@ on:
         type: string
         required: true
       icpp-demos-ref:
-        description: "icpp-demos ref; empty: the branch this workflow runs on"
+        description: "icpp-demos ref; empty: the dispatched branch, or main when another repo calls this workflow"
         type: string
         required: false
         default: ""
@@ -65,7 +65,7 @@ jobs:
           persist-credentials: false
           repository: icppWorld/icpp-demos
           path: icpp-demos
-          ref: ${{ inputs.icpp-demos-ref || github.ref }}
+          ref: ${{ inputs.icpp-demos-ref || (github.repository == 'icppWorld/icpp-demos' && github.ref) || 'main' }}
 
       - name: checkout icpp-pro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

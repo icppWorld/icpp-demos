@@ -109,8 +109,11 @@ jobs:
       - name: siblings-verify-demos
         shell: bash -l {0}
         working-directory: icpp-pro
+        # JOBS=3 on the 4-core runner: with 4 canisters (and 4 PocketIC
+        # networks) at once, a trivial call once took over the 30 s call
+        # timeout (2026-11-30). One core stays free for the networks.
         run: |
-          make siblings-verify-demos
+          make siblings-verify-demos JOBS=3
 
       - name: logs
         if: always()

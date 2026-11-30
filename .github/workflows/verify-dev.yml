@@ -27,6 +27,11 @@ on:
       icpp-candid-ref:
         type: string
         required: true
+      icpp-demos-ref:
+        description: "icpp-demos ref; empty: the branch this workflow runs on"
+        type: string
+        required: false
+        default: ""
 
 # Least privilege: the job only reads the repositories
 permissions:
@@ -60,6 +65,7 @@ jobs:
           persist-credentials: false
           repository: icppWorld/icpp-demos
           path: icpp-demos
+          ref: ${{ inputs.icpp-demos-ref || github.ref }}
 
       - name: checkout icpp-pro
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,7 +116,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: siblings-verify-logs
+          name: siblings-verify-logs-demos
           path: icpp-pro/.siblings-verify-logs/
           if-no-files-found: ignore
           include-hidden-files: true

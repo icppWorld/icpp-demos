@@ -1,7 +1,8 @@
 name: verify-dev
 
-# icpp-demos' tests against a development install of icpp-pro & icpp-candid, by
-# hand: the `make siblings-verify-demos` step of icpp-pro's release process.
+# icpp-demos' tests against a development install of icpp-pro & icpp-candid.
+# icpp-pro's siblings-verify workflow calls it (workflow_call) on every push
+# that changes its code; it also runs by hand:
 #   gh workflow run verify-dev.yml -R icppWorld/icpp-demos
 #
 # Lives here, so that adding or changing it does not change the icpp-pro commit
@@ -18,6 +19,14 @@ on:
         description: "icpp-candid branch, tag or commit to test against"
         type: string
         default: main
+  workflow_call:
+    inputs:
+      icpp-pro-ref:
+        type: string
+        required: true
+      icpp-candid-ref:
+        type: string
+        required: true
 
 # Least privilege: the job only reads the repositories
 permissions:
@@ -43,10 +52,13 @@ jobs:
       # -------------------------------------------------------------------
       # The layout icpp-pro's Makefile expects: icpp-demos next to icpp-pro,
       # and icpp-candid nested in icpp-pro
+      # The repository is named: called from icpp-pro, a checkout without one
+      # would check out icpp-pro
       - name: checkout icpp-demos
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          repository: icppWorld/icpp-demos
           path: icpp-demos
 
       - name: checkout icpp-pro

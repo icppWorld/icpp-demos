@@ -5,6 +5,7 @@
 #include <iostream>
 #include <stdio.h>
 #include <string>
+#include <sys/stat.h>
 
 #include "ic_api.h"
 
@@ -43,7 +44,7 @@ void file_upload_chunk() {
   std::ios_base::openmode mode = std::ios::binary | std::ios::out;
   if (offset == 0) {
     mode |= std::ios::trunc; // truncate the file to zero length
-  } else if (std::ifstream(filename).good()) {
+  } else if (struct stat st; stat(filename.c_str(), &st) == 0) {
     // A later chunk keeps what is written: `out` alone opens like fopen "w",
     // which empties the file before every chunk
     mode |= std::ios::in;
@@ -59,6 +60,7 @@ void file_upload_chunk() {
   // Write 'v' to 'filename', starting at 'offset'
   of_stream.seekp(offset);
   of_stream.write(reinterpret_cast<const char *>(v.data()), v.size());
+  // The size on disk: a chunk written into a longer file keeps its tail
   of_stream.seekp(0, std::ios::end);
   std::uint64_t filesize = of_stream.tellp();
   of_stream.close();

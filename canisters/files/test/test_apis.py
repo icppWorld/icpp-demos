@@ -189,3 +189,30 @@ def test__file_upload_chunk_two_chunks(
     )
     expected_response = '( variant { Ok = record { done = true; chunk = blob "abcdef"; offset = 0 : nat64; filesize = 6 : nat64; chunksize = 6 : nat64; } }, )'
     assert flatten_candid_text(response) == expected_response
+
+
+def test__file_upload_chunk_missing_file(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # A first chunk at an offset creates the file, with zeros before it
+    response = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="file_upload_chunk",
+        canister_argument=(
+            '(record { filename = "gap.bin"; chunk = blob "def"; '
+            "chunksize = 3 : nat64; offset = 3 : nat64 })"
+        ),
+        network=network,
+    )
+    assert "filesize = 6 : nat64" in response, response
+
+    response = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="file_download_chunk",
+        canister_argument='(record { filename = "gap.bin"; chunksize = 6 : nat64; offset = 0 : nat64 })',
+        network=network,
+    )
+    expected_response = r'( variant { Ok = record { done = true; chunk = blob "\00\00\00\64\65\66"; offset = 0 : nat64; filesize = 6 : nat64; chunksize = 6 : nat64; } }, )'
+    assert flatten_candid_text(response) == expected_response

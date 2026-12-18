@@ -40,9 +40,13 @@ void file_upload_chunk() {
   // Open an ofstream
   std::ofstream of_stream;
   std::string msg;
-  std::ios_base::openmode mode = std::ios::binary;
+  std::ios_base::openmode mode = std::ios::binary | std::ios::out;
   if (offset == 0) {
     mode |= std::ios::trunc; // truncate the file to zero length
+  } else {
+    // A later chunk keeps what is written: `out` alone opens like fopen "w",
+    // which empties the file before every chunk
+    mode |= std::ios::in;
   }
   if (!open_ofstream(filename, mode, of_stream, msg)) {
     ic_api.to_wire(CandidTypeVariant{

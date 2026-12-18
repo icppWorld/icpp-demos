@@ -1,17 +1,27 @@
 """Runs the native tests for all canisters"""
 
+import argparse
 import sys
-import os
 from pathlib import Path
 import subprocess
 import typer
+from icpp.memory_guard import DEFAULT_MAX_GB
 from icpp.run_shell_cmd import run_shell_cmd
 
 ROOT_PATH = Path(__file__).parent.parent
 
 
 def main() -> int:
-    """build-native and run mockic.exe"""
+    """build-native and run mockic.exe, under the memory guard"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--max-gb",
+        type=float,
+        default=DEFAULT_MAX_GB,
+        help="memory limit of each native run, in GiB",
+    )
+    args = parser.parse_args()
+
     canister_paths = list((ROOT_PATH / "canisters").glob("*"))
     for canister_path in canister_paths:
         typer.echo(f"====\nTesting canister: {canister_path.name}")
@@ -22,11 +32,10 @@ def main() -> int:
                 typer.echo(f"--\nicpp build-native with config {config}")
                 run_shell_cmd("icpp build-native --to-compile all", cwd=canister_path)
 
-                typer.echo("--\nRun mockic.exe")
-                executable_path = os.path.join(  # pylint: disable=no-member
-                    "build-native", "mockic.exe"
+                typer.echo("--\nRun mockic.exe, under the memory guard")
+                run_shell_cmd(
+                    f"icpp run-native --max-gb {args.max_gb}", cwd=canister_path
                 )
-                run_shell_cmd(executable_path, cwd=canister_path)
 
             except subprocess.CalledProcessError as e:
                 typer.echo("--\nSomething did not pass")

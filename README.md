@@ -6,14 +6,14 @@ Example C++ Smart Contracts for [icpp-pro](https://icpp-pro.onicai.com).
 
 Each sub folder of `canisters` contains a standalone icpp-pro project.
 
-| canister      | content                                                      |
-| ------------- | ------------------------------------------------------------ |
-| api_reference | The [api-reference docs](https://icpp-pro.onicai.com/api-reference.html) example code. |
-| counter       | An Orthogonal Persistence demo for uint64_t |
-| counter4me    | An Orthogonal Persistence demo for std::unordered_map<std::string, uint64_t> |
-| counters      | An Orthogonal Persistence demo for std::vector |
+| canister      | content                                                                                   |
+|---------------|-------------------------------------------------------------------------------------------|
+| api_reference | The [api-reference docs](https://icpp-pro.onicai.com/api-reference.html) example code.    |
+| counter       | An Orthogonal Persistence demo for uint64_t                                               |
+| counter4me    | An Orthogonal Persistence demo for std::unordered_map<std::string, uint64_t>              |
+| counters      | An Orthogonal Persistence demo for std::vector                                            |
 | files         | A demo of the virtual file system: open/close/read/write, ascii & binary, upload/download |
-| memory        | Orthogonal Persistence of C++ Data Structures on the Internet Computer: A Study |
+| memory        | Orthogonal Persistence of C++ Data Structures on the Internet Computer: A Study           |
 
 ## Setup
 

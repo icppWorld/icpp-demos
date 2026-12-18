@@ -43,18 +43,12 @@ void file_upload_chunk() {
   std::ios_base::openmode mode = std::ios::binary | std::ios::out;
   if (offset == 0) {
     mode |= std::ios::trunc; // truncate the file to zero length
-  } else {
+  } else if (std::ifstream(filename).good()) {
     // A later chunk keeps what is written: `out` alone opens like fopen "w",
     // which empties the file before every chunk
     mode |= std::ios::in;
-  }
+  } // else: a first chunk at an offset creates the file
   bool opened = open_ofstream(filename, mode, of_stream, msg);
-  if (!opened && offset > 0) {
-    // `in | out` needs an existing file: a first chunk at an offset creates it
-    of_stream.clear();
-    opened = open_ofstream(filename, std::ios::binary | std::ios::out,
-                           of_stream, msg);
-  }
   if (!opened) {
     ic_api.to_wire(CandidTypeVariant{
         "Err", CandidTypeVariant{"Other", CandidTypeText{std::string(__func__) +
@@ -65,6 +59,8 @@ void file_upload_chunk() {
   // Write 'v' to 'filename', starting at 'offset'
   of_stream.seekp(offset);
   of_stream.write(reinterpret_cast<const char *>(v.data()), v.size());
+  of_stream.seekp(0, std::ios::end);
+  std::uint64_t filesize = of_stream.tellp();
   of_stream.close();
   if (of_stream.fail()) {
     ic_api.to_wire(CandidTypeVariant{
@@ -79,6 +75,6 @@ void file_upload_chunk() {
 
   // Return the status over the wire
   CandidTypeRecord file_upload_record;
-  file_upload_record.append("filesize", CandidTypeNat64{offset + v.size()});
+  file_upload_record.append("filesize", CandidTypeNat64{filesize});
   ic_api.to_wire(CandidTypeVariant{"Ok", CandidTypeRecord{file_upload_record}});
 }

@@ -57,6 +57,53 @@ int main() {
       "4449444c026c04ed8c8bae040193affe810678c7dda8bb0771aec3faa40b786d7b010000000000000000000001780000000000000000",
       silent_on_trap, anonymous_principal);
 
+  // An upload in two chunks keeps both: the second chunk is written after the
+  // first, without emptying the file.
+  std::remove("two_chunks.bin");
+
+  // A first chunk at an offset creates the file.
+  // '(record { filename = "two_chunks.bin"; chunk = blob "def"; chunksize = 3 : nat64; offset = 3 : nat64 })' ->
+  // '(variant { Ok = record { filesize = 6 : nat64 } })'
+  mockIC.run_test(
+      "file_upload_chunk two_chunks.bin missing file", file_upload_chunk,
+      "4449444c026c04ed8c8bae040193affe810678c7dda8bb0771aec3faa40b786d7b01000364656603000000000000000e74776f5f6368756e6b732e62696e0300000000000000",
+      "4449444c026b01bc8a01016c01bdbaf9d507780100000600000000000000",
+      silent_on_trap, my_principal);
+
+  // '(record { filename = "two_chunks.bin"; chunksize = 6 : nat64; offset = 0 : nat64 })' ->
+  // '(variant { Ok = record { done = true; chunk = blob "\00\00\00def"; chunksize = 6 : nat64; filesize = 6 : nat64; offset = 0 : nat64 } })'
+  mockIC.run_test(
+      "file_download_chunk two_chunks.bin missing file", file_download_chunk,
+      "4449444c016c0393affe810678c7dda8bb0771aec3faa40b78010000000000000000000e74776f5f6368756e6b732e62696e0600000000000000",
+      "4449444c036b01bc8a01016c0582e1b793047eed8c8bae040293affe810678bdbaf9d50778aec3faa40b786d7b0100000106000000646566000000000000000006000000000000000600000000000000",
+      silent_on_trap, my_principal);
+
+  // '(record { filename = "two_chunks.bin"; chunk = blob "abc"; chunksize = 3 : nat64; offset = 0 : nat64 })' ->
+  // '(variant { Ok = record { filesize = 3 : nat64 } })'
+  mockIC.run_test(
+      "file_upload_chunk two_chunks.bin 1/2", file_upload_chunk,
+      "4449444c026c04ed8c8bae040193affe810678c7dda8bb0771aec3faa40b786d7b01000361626300000000000000000e74776f5f6368756e6b732e62696e0300000000000000",
+      "4449444c026b01bc8a01016c01bdbaf9d507780100000300000000000000",
+      silent_on_trap, my_principal);
+
+  // '(record { filename = "two_chunks.bin"; chunk = blob "def"; chunksize = 3 : nat64; offset = 3 : nat64 })' ->
+  // '(variant { Ok = record { filesize = 6 : nat64 } })'
+  mockIC.run_test(
+      "file_upload_chunk two_chunks.bin 2/2", file_upload_chunk,
+      "4449444c026c04ed8c8bae040193affe810678c7dda8bb0771aec3faa40b786d7b01000364656603000000000000000e74776f5f6368756e6b732e62696e0300000000000000",
+      "4449444c026b01bc8a01016c01bdbaf9d507780100000600000000000000",
+      silent_on_trap, my_principal);
+
+  // '(record { filename = "two_chunks.bin"; chunksize = 6 : nat64; offset = 0 : nat64 })' ->
+  // '(variant { Ok = record { done = true; chunk = blob "abcdef"; chunksize = 6 : nat64; filesize = 6 : nat64; offset = 0 : nat64 } })'
+  mockIC.run_test(
+      "file_download_chunk two_chunks.bin", file_download_chunk,
+      "4449444c016c0393affe810678c7dda8bb0771aec3faa40b78010000000000000000000e74776f5f6368756e6b732e62696e0600000000000000",
+      "4449444c036b01bc8a01016c0582e1b793047eed8c8bae040293affe810678bdbaf9d50778aec3faa40b786d7b0100000106616263646566000000000000000006000000000000000600000000000000",
+      silent_on_trap, my_principal);
+
+  std::remove("two_chunks.bin");
+
   // -----------------------------------------------------------------------------
   // An upgrade calls canister_pre_upgrade on the old wasm, then
   // canister_post_upgrade on the new one. Start from no history.

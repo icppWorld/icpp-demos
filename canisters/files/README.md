@@ -4,5 +4,5 @@
 
 In a C++ canister, files are stored in stable memory, and will persist across canister upgrades.
 
-- [Install](https://docs.icpp.world/installation.html)
+- [Install](https://icpp-pro.onicai.com/installation.html)
 - run `./demo.sh`

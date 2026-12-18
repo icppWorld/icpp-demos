@@ -9,6 +9,7 @@ $ pytest --network=[local/ic] test_apis.py
 # pylint: disable=missing-function-docstring, unused-import, unused-argument, wildcard-import, unused-wildcard-import, line-too-long
 
 import re
+import time
 from pathlib import Path
 from typing import Dict
 import pytest
@@ -160,3 +161,61 @@ def test__file_upload_chunk_not_controller(
         network=network,
     )
     assert "only a controller may call it" in response
+
+
+def test__file_upload_chunk_two_chunks(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # An upload in two chunks keeps both: the second chunk is written after
+    # the first, without emptying the file
+    for chunk, offset, filesize in (("abc", 0, 3), ("def", 3, 6)):
+        response = call_canister_api(
+            icp_yaml_path=ICP_YAML_PATH,
+            canister_name=CANISTER_NAME,
+            canister_method="file_upload_chunk",
+            canister_argument=(
+                f'(record {{ filename = "two_chunks.bin"; chunk = blob "{chunk}"; '
+                f"chunksize = 3 : nat64; offset = {offset} : nat64 }})"
+            ),
+            network=network,
+        )
+        assert f"filesize = {filesize} : nat64" in response, response
+
+    response = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="file_download_chunk",
+        canister_argument='(record { filename = "two_chunks.bin"; chunksize = 6 : nat64; offset = 0 : nat64 })',
+        network=network,
+    )
+    expected_response = '( variant { Ok = record { done = true; chunk = blob "abcdef"; offset = 0 : nat64; filesize = 6 : nat64; chunksize = 6 : nat64; } }, )'
+    assert flatten_candid_text(response) == expected_response
+
+
+def test__file_upload_chunk_missing_file(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # A first chunk at an offset creates the file, with zeros before it. A
+    # new name each run: the canister keeps its files across runs & upgrades
+    filename = f"gap_{time.time_ns()}.bin"
+    response = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="file_upload_chunk",
+        canister_argument=(
+            f'(record {{ filename = "{filename}"; chunk = blob "def"; '
+            "chunksize = 3 : nat64; offset = 3 : nat64 })"
+        ),
+        network=network,
+    )
+    assert "filesize = 6 : nat64" in response, response
+
+    response = call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="file_download_chunk",
+        canister_argument=f'(record {{ filename = "{filename}"; chunksize = 6 : nat64; offset = 0 : nat64 }})',
+        network=network,
+    )
+    expected_response = r'( variant { Ok = record { done = true; chunk = blob "\00\00\00\64\65\66"; offset = 0 : nat64; filesize = 6 : nat64; chunksize = 6 : nat64; } }, )'
+    assert flatten_candid_text(response) == expected_response

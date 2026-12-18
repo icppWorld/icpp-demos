@@ -6,7 +6,7 @@ code in this repository.
 ## Project Overview
 
 icpp-demos holds the example C++ smart contracts for
-[icpp-pro](https://docs.icpp.world). Every subfolder of `canisters/` is a
+[icpp-pro](https://icpp-pro.onicai.com). Every subfolder of `canisters/` is a
 standalone icpp-pro project (`icpp.toml` + `icp.yaml` + `src/` + `native/` +
 `test/` + `demo.sh`): `api_reference`, `counter`, `counter4me`, `counters`,
 `files`, `memory`.
@@ -33,13 +33,21 @@ when a change here relates to an icpp-pro feature or release.
 
 ## Common Commands
 
-| Command                                          | Purpose                                        |
-|--------------------------------------------------|------------------------------------------------|
-| `make all-tests`                                 | Everything: static checks + native + deploy + pytest |
-| `make all-static`                                | clang-format + black + pylint + mypy           |
-| `make all-canister-native`                       | Build & run every canister's Mock IC executable |
-| `make all-canister-deploy-local-pytest`          | Build wasm, deploy to local networks, pytest   |
-| `make all-canister-deploy-local-pytest JOBS=1`   | Same, serial, with live output (debugging)     |
+| Command                                        | Purpose                                              |
+|------------------------------------------------|------------------------------------------------------|
+| `make all-tests`                               | Everything: static checks + native + deploy + pytest |
+| `make all-static`                              | clang-format + black + pylint + mypy                 |
+| `make all-canister-native`                     | Build & run every canister's Mock IC executable      |
+| `make all-canister-deploy-local-pytest`        | Build wasm, deploy to local networks, pytest         |
+| `make all-canister-deploy-local-pytest JOBS=1` | Same, serial, with live output (debugging)           |
+
+The native tests run `build-native/mockic.exe` through `icpp run-native`, under
+a memory guard. Never run `mockic.exe` directly: natively nothing caps its
+memory, so a bug that allocates without limit fills the host's memory within
+minutes. Over the limit (`NATIVE_MAX_GB ?= 0.5` for `make all-canister-native`;
+4 GiB, the IC's wasm32 heap limit, for a plain `icpp run-native`), the guard
+kills the run, prints an ERROR and fails, in CI too. A debugger on
+`mockic.exe` is the one exception.
 
 Python environment: the icpp-pro dev env with demos extras —
 `make -C ../icpp-pro install-python-w-demos` (see

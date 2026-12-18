@@ -9,6 +9,7 @@ $ pytest --network=[local/ic] test_apis.py
 # pylint: disable=missing-function-docstring, unused-import, unused-argument, wildcard-import, unused-wildcard-import, line-too-long
 
 import re
+import time
 from pathlib import Path
 from typing import Dict
 import pytest
@@ -194,13 +195,15 @@ def test__file_upload_chunk_two_chunks(
 def test__file_upload_chunk_missing_file(
     network: str, identity_default: Dict[str, str]
 ) -> None:
-    # A first chunk at an offset creates the file, with zeros before it
+    # A first chunk at an offset creates the file, with zeros before it. A
+    # new name each run: the canister keeps its files across runs & upgrades
+    filename = f"gap_{time.time_ns()}.bin"
     response = call_canister_api(
         icp_yaml_path=ICP_YAML_PATH,
         canister_name=CANISTER_NAME,
         canister_method="file_upload_chunk",
         canister_argument=(
-            '(record { filename = "gap.bin"; chunk = blob "def"; '
+            f'(record {{ filename = "{filename}"; chunk = blob "def"; '
             "chunksize = 3 : nat64; offset = 3 : nat64 })"
         ),
         network=network,
@@ -211,7 +214,7 @@ def test__file_upload_chunk_missing_file(
         icp_yaml_path=ICP_YAML_PATH,
         canister_name=CANISTER_NAME,
         canister_method="file_download_chunk",
-        canister_argument='(record { filename = "gap.bin"; chunksize = 6 : nat64; offset = 0 : nat64 })',
+        canister_argument=f'(record {{ filename = "{filename}"; chunksize = 6 : nat64; offset = 0 : nat64 }})',
         network=network,
     )
     expected_response = r'( variant { Ok = record { done = true; chunk = blob "\00\00\00\64\65\66"; offset = 0 : nat64; filesize = 6 : nat64; chunksize = 6 : nat64; } }, )'

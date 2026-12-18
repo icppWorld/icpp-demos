@@ -33,13 +33,13 @@ when a change here relates to an icpp-pro feature or release.
 
 ## Common Commands
 
-| Command                                          | Purpose                                        |
-|--------------------------------------------------|------------------------------------------------|
-| `make all-tests`                                 | Everything: static checks + native + deploy + pytest |
-| `make all-static`                                | clang-format + black + pylint + mypy           |
-| `make all-canister-native`                       | Build & run every canister's Mock IC executable |
-| `make all-canister-deploy-local-pytest`          | Build wasm, deploy to local networks, pytest   |
-| `make all-canister-deploy-local-pytest JOBS=1`   | Same, serial, with live output (debugging)     |
+| Command                                        | Purpose                                              |
+|------------------------------------------------|------------------------------------------------------|
+| `make all-tests`                               | Everything: static checks + native + deploy + pytest |
+| `make all-static`                              | clang-format + black + pylint + mypy                 |
+| `make all-canister-native`                     | Build & run every canister's Mock IC executable      |
+| `make all-canister-deploy-local-pytest`        | Build wasm, deploy to local networks, pytest         |
+| `make all-canister-deploy-local-pytest JOBS=1` | Same, serial, with live output (debugging)           |
 
 The native tests run `build-native/mockic.exe` through `icpp run-native`, under
 a memory guard. Never run `mockic.exe` directly: natively nothing caps its

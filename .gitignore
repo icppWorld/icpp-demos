@@ -12,6 +12,8 @@ icpp-venv
 models
 wip
 canisters/files/internal_data_file
+canisters/files/two_chunks.bin
+canisters/files/upgrade_history.txt
 canisters/files/external_data_file
 tmp_upload_data
 

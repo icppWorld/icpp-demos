@@ -48,7 +48,14 @@ void file_upload_chunk() {
     // which empties the file before every chunk
     mode |= std::ios::in;
   }
-  if (!open_ofstream(filename, mode, of_stream, msg)) {
+  bool opened = open_ofstream(filename, mode, of_stream, msg);
+  if (!opened && offset > 0) {
+    // `in | out` needs an existing file: a first chunk at an offset creates it
+    of_stream.clear();
+    opened = open_ofstream(filename, std::ios::binary | std::ios::out,
+                           of_stream, msg);
+  }
+  if (!opened) {
     ic_api.to_wire(CandidTypeVariant{
         "Err", CandidTypeVariant{"Other", CandidTypeText{std::string(__func__) +
                                                          ": " + msg}}});
@@ -58,6 +65,15 @@ void file_upload_chunk() {
   // Write 'v' to 'filename', starting at 'offset'
   of_stream.seekp(offset);
   of_stream.write(reinterpret_cast<const char *>(v.data()), v.size());
+  of_stream.close();
+  if (of_stream.fail()) {
+    ic_api.to_wire(CandidTypeVariant{
+        "Err", CandidTypeVariant{
+                   "Other", CandidTypeText{std::string(__func__) +
+                                           ": ERROR: failed to write file " +
+                                           filename}}});
+    return;
+  }
 
   print_file_upload_summary(filename, v, offset);
 

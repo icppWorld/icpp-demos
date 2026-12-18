@@ -1,6 +1,7 @@
 #include "upload.h"
 #include "utils.h"
 
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <stdio.h>

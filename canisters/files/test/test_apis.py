@@ -296,6 +296,10 @@ def test__file_upload_chunk_refused(
     response = _upload(network, ".file_upload_chunk.tmp", "xyz", 3, 0)
     assert "is reserved" in response, response
 
+    # A NUL in a filename is refused: the filesystem would see the name before it
+    response = _upload(network, r".file_upload_chunk.tmp\00x", "xyz", 3, 0)
+    assert "may not contain a NUL character" in response, response
+
     # They all left the file as it was
     response = _download(network, filename, 10, 0)
     assert 'chunk = blob "abc"' in response, response

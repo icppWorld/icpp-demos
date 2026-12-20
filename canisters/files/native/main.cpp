@@ -178,6 +178,13 @@ int main() {
       "(record { filename = \".file_upload_chunk.tmp\"; chunk = blob "
       "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
       "is reserved", silent_on_trap, my_principal);
+  // A NUL in a filename is refused: the filesystem would see the name before it
+  mockIC.run_test_text(
+      "file_upload_chunk NUL in the filename", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \".file_upload_chunk.tmp\\00x\"; chunk = blob "
+      "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
+      "may not contain a NUL character", silent_on_trap, my_principal);
   mockIC.run_test_text(
       "file_upload_chunk temporary name in capitals", file_upload_chunk, did,
       "file_upload_chunk",

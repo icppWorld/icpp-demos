@@ -53,6 +53,13 @@ void file_upload_chunk() {
   r_in.append("offset", CandidTypeNat64{&offset});
   ic_api.from_wire(r_in);
 
+  // A NUL ends the name that the filesystem sees: refuse it, so that the
+  // checks below see the same name as the filesystem
+  if (filename.find('\0') != std::string::npos) {
+    upload_error(ic_api, "ERROR: a filename may not contain a NUL character");
+    return;
+  }
+
   // The temporary file is not for uploads: the next upload at offset 0
   // would overwrite it. Its name is refused in any folder and in any case, so
   // that no other spelling of its path gets through, also on a host whose
@@ -119,11 +126,9 @@ void file_upload_chunk() {
   of_stream.close();
   bool ok = !of_stream.fail();
   if (ok && offset == 0) {
-    // On the IC (stable-fs) and POSIX, rename replaces an existing file.
-    // Windows refuses it: a native build there removes the old file first.
-#ifdef _WIN32
-    std::remove(filename.c_str());
-#endif
+    // On the IC (stable-fs) and POSIX, rename replaces an existing file. A
+    // native build on Windows refuses to: there the rewrite returns Err and
+    // keeps the old file.
     if (std::rename(path.c_str(), filename.c_str()) != 0) {
       std::remove(path.c_str());
       upload_error(ic_api, "ERROR: failed to move the temporary file " + path +

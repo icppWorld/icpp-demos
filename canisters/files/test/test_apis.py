@@ -254,8 +254,8 @@ def _download(network: str, filename: str, chunksize: int, offset: int) -> str:
 def test__file_download_chunk_huge_chunksize(
     network: str, identity_default: Dict[str, str]
 ) -> None:
-    # A new name each run: the canister keeps its files across runs & upgrades
-    filename = f"huge_{time.time_ns()}.bin"
+    # A fixed name: the first upload at offset 0 starts it anew on every run
+    filename = "huge.bin"
     response = _upload(network, filename, "abcdefghij", 10, 0)
     assert "filesize = 10 : nat64" in response, response
 
@@ -279,8 +279,8 @@ def test__file_download_chunk_huge_chunksize(
 def test__file_upload_chunk_refused(
     network: str, identity_default: Dict[str, str]
 ) -> None:
-    # A new name each run: the canister keeps its files across runs & upgrades
-    filename = f"refused_{time.time_ns()}.bin"
+    # A fixed name: the first upload at offset 0 starts it anew on every run
+    filename = "refused.bin"
     response = _upload(network, filename, "abc", 3, 0)
     assert "filesize = 3 : nat64" in response, response
 
@@ -305,7 +305,7 @@ def test__file_upload_chunk_rewrite(
     network: str, identity_default: Dict[str, str]
 ) -> None:
     # Offset 0 starts the file anew: the new content replaces the old one
-    filename = f"rewrite_{time.time_ns()}.bin"
+    filename = "rewrite.bin"
     for chunk, filesize in (("abcdef", 6), ("xy", 2)):
         response = _upload(network, filename, chunk, len(chunk), 0)
         assert f"filesize = {filesize} : nat64" in response, response

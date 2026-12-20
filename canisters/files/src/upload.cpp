@@ -51,8 +51,10 @@ void file_upload_chunk() {
   ic_api.from_wire(r_in);
 
   // The temporary file is not for uploads: the next upload at offset 0
-  // would overwrite it
-  if (filename == UPLOAD_TMP_FILENAME) {
+  // would overwrite it. Its name is refused in any folder, so that no other
+  // spelling of its path (e.g. "./" before it) gets through.
+  std::string basename = filename.substr(filename.find_last_of('/') + 1);
+  if (basename == UPLOAD_TMP_FILENAME) {
     upload_error(ic_api, "ERROR: the filename " + filename + " is reserved");
     return;
   }
@@ -105,6 +107,11 @@ void file_upload_chunk() {
   of_stream.close();
   bool ok = !of_stream.fail();
   if (ok && offset == 0) {
+    // On the IC (stable-fs) and POSIX, rename replaces an existing file.
+    // Windows refuses it: a native build there removes the old file first.
+#ifdef _WIN32
+    std::remove(filename.c_str());
+#endif
     ok = std::rename(path.c_str(), filename.c_str()) == 0;
   }
   if (!ok || stat(filename.c_str(), &st) != 0) {

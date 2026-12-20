@@ -149,6 +149,7 @@ int main() {
   // the way of the temporary file makes it fail
   if (!std::filesystem::create_directory(".file_upload_chunk.tmp")) {
     std::cout << "ERROR: could not create .file_upload_chunk.tmp" << std::endl;
+    std::remove("two_chunks.bin");
     return 1;
   }
   mockIC.run_test_text(
@@ -170,6 +171,12 @@ int main() {
       "file_upload_chunk temporary name", file_upload_chunk, did,
       "file_upload_chunk",
       "(record { filename = \".file_upload_chunk.tmp\"; chunk = blob "
+      "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
+      "is reserved", silent_on_trap, my_principal);
+  mockIC.run_test_text(
+      "file_upload_chunk temporary name in a folder", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \"./.file_upload_chunk.tmp\"; chunk = blob "
       "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
       "is reserved", silent_on_trap, my_principal);
 

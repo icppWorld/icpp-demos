@@ -20,6 +20,9 @@ type FileDownloadRecordResult = variant {
   Err : ApiError;
   Ok : FileDownloadRecord;
 };
+// The chunk may be shorter than the chunksize asked for: it stops at the end
+// of the file, and at 2,000,000 bytes. Ask for the next one at offset +
+// chunksize of this reply, until done.
 type FileDownloadRecord = record {
   chunk : vec nat8;   // the chunk read from the file, as a vec of bytes
   chunksize : nat64;  // the chunksize in bytes

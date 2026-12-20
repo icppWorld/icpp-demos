@@ -219,3 +219,101 @@ def test__file_upload_chunk_missing_file(
     )
     expected_response = r'( variant { Ok = record { done = true; chunk = blob "\00\00\00\64\65\66"; offset = 0 : nat64; filesize = 6 : nat64; chunksize = 6 : nat64; } }, )'
     assert flatten_candid_text(response) == expected_response
+
+
+def _upload(
+    network: str, filename: str, chunk: str, chunksize: int, offset: int
+) -> str:
+    return call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="file_upload_chunk",
+        canister_argument=(
+            f'(record {{ filename = "{filename}"; chunk = blob "{chunk}"; '
+            f"chunksize = {chunksize} : nat64; offset = {offset} : nat64 }})"
+        ),
+        network=network,
+    )
+
+
+def _download(network: str, filename: str, chunksize: int, offset: int) -> str:
+    return flatten_candid_text(
+        call_canister_api(
+            icp_yaml_path=ICP_YAML_PATH,
+            canister_name=CANISTER_NAME,
+            canister_method="file_download_chunk",
+            canister_argument=(
+                f'(record {{ filename = "{filename}"; '
+                f"chunksize = {chunksize} : nat64; offset = {offset} : nat64 }})"
+            ),
+            network=network,
+        )
+    )
+
+
+def test__file_download_chunk_huge_chunksize(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # A fixed name: the first upload at offset 0 starts it anew on every run
+    filename = "huge.bin"
+    response = _upload(network, filename, "abcdefghij", 10, 0)
+    assert "filesize = 10 : nat64" in response, response
+
+    # Anyone can call this query: a huge chunksize is clamped to the bytes left
+    # in the file, instead of trapping. 18446744073709551615 is the largest nat64
+    response = _download(network, filename, 18446744073709551615, 4)
+    expected_response = '( variant { Ok = record { done = true; chunk = blob "efghij"; offset = 4 : nat64; filesize = 10 : nat64; chunksize = 6 : nat64; } }, )'
+    assert response == expected_response
+
+    # A chunksize of 0 before the end of the file is refused: a client that
+    # asks for the next chunk would never be done
+    response = _download(network, filename, 0, 0)
+    assert "ERROR: chunksize is 0" in response, response
+
+    # An offset past the end of the file returns no bytes
+    response = _download(network, filename, 10, 18446744073709551615)
+    assert 'chunk = blob ""' in response, response
+    assert "done = true" in response, response
+
+
+def test__file_upload_chunk_refused(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # A fixed name: the first upload at offset 0 starts it anew on every run
+    filename = "refused.bin"
+    response = _upload(network, filename, "abc", 3, 0)
+    assert "filesize = 3 : nat64" in response, response
+
+    # A chunksize that is not the length of the chunk is refused
+    response = _upload(network, filename, "xyz", 4, 0)
+    assert "is not the length of the chunk" in response, response
+
+    # A chunk that would end past the largest file size (4 GiB) is refused
+    response = _upload(network, filename, "xyz", 3, 4294967294)
+    assert "past the largest file size" in response, response
+
+    # The name of the temporary file is refused
+    response = _upload(network, ".file_upload_chunk.tmp", "xyz", 3, 0)
+    assert "is reserved" in response, response
+
+    # A NUL in a filename is refused: the filesystem would see the name before it
+    response = _upload(network, r".file_upload_chunk.tmp\00x", "xyz", 3, 0)
+    assert "may not contain a NUL character" in response, response
+
+    # They all left the file as it was
+    response = _download(network, filename, 10, 0)
+    assert 'chunk = blob "abc"' in response, response
+
+
+def test__file_upload_chunk_rewrite(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # Offset 0 starts the file anew: the new content replaces the old one
+    filename = "rewrite.bin"
+    for chunk, filesize in (("abcdef", 6), ("xy", 2)):
+        response = _upload(network, filename, chunk, len(chunk), 0)
+        assert f"filesize = {filesize} : nat64" in response, response
+
+    response = _download(network, filename, 10, 0)
+    assert 'chunk = blob "xy"' in response, response
+    assert "filesize = 2 : nat64" in response, response

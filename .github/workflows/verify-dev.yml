@@ -94,6 +94,8 @@ jobs:
           make install-python-w-demos
           make install-clang-ubuntu
           make install-jp-ubuntu
+          # the native tests in Candid text (mockIC.run_test_text) run didc
+          make install-didc
           icpp install-wasi-sdk
           icpp install-rust
 

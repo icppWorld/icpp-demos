@@ -258,6 +258,11 @@ def test__file_download_chunk_huge_chunksize(network: str) -> None:
     expected_response = r'( variant { Ok = record { done = true; chunk = blob "data file!"; offset = 42 : nat64; filesize = 52 : nat64; chunksize = 10 : nat64; } }, )'
     assert response == expected_response
 
+    # A chunksize of 0 before the end of the file is refused: a client that
+    # asks for the next chunk would never be done
+    response = _download(network, "internal_data_file", 0, 0)
+    assert "ERROR: chunksize is 0" in response, response
+
     # An offset past the end of the file returns no bytes
     response = _download(network, "internal_data_file", 10, 18446744073709551615)
     assert 'chunk = blob ""' in response, response
@@ -280,7 +285,11 @@ def test__file_upload_chunk_refused(
     response = _upload(network, filename, "xyz", 3, 4294967294)
     assert "past the largest file size" in response, response
 
-    # Both left the file as it was
+    # A filename with the suffix of the temporary files is refused
+    response = _upload(network, f"{filename}.upload-tmp", "xyz", 3, 0)
+    assert "may not end in .upload-tmp" in response, response
+
+    # They all left the file as it was
     response = _download(network, filename, 10, 0)
     assert 'chunk = blob "abc"' in response, response
 

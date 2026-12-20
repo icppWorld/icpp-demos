@@ -59,8 +59,10 @@ int main() {
       silent_on_trap, anonymous_principal);
 
   // An upload in two chunks keeps both: the second chunk is written after the
-  // first, without emptying the file.
+  // first, without emptying the file. A run that stopped early may have left
+  // the folder of the failed-rewrite test below.
   std::remove("two_chunks.bin");
+  std::filesystem::remove_all("two_chunks.bin.upload-tmp");
 
   // A first chunk at an offset creates the file.
   // '(record { filename = "two_chunks.bin"; chunk = blob "def"; chunksize = 3 : nat64; offset = 3 : nat64 })' ->
@@ -145,7 +147,11 @@ int main() {
 
   // A rewrite at offset 0 that fails keeps the existing file: a folder in
   // the way of the temporary file makes it fail
-  std::filesystem::create_directory("two_chunks.bin.upload-tmp");
+  if (!std::filesystem::create_directory("two_chunks.bin.upload-tmp")) {
+    std::cout << "ERROR: could not create two_chunks.bin.upload-tmp"
+              << std::endl;
+    return 1;
+  }
   mockIC.run_test_text(
       "file_upload_chunk failed rewrite", file_upload_chunk, did,
       "file_upload_chunk",
@@ -159,6 +165,23 @@ int main() {
       "(record { filename = \"two_chunks.bin\"; chunksize = 6 : nat64; "
       "offset = 0 : nat64 })",
       "chunk = blob \"abcdef\"", silent_on_trap, my_principal);
+
+  // A filename with the suffix of the temporary files is refused
+  mockIC.run_test_text(
+      "file_upload_chunk temporary name", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \"two_chunks.bin.upload-tmp\"; chunk = blob "
+      "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
+      "may not end in .upload-tmp", silent_on_trap, my_principal);
+
+  // A chunksize of 0 before the end of the file is refused: a client would
+  // never be done
+  mockIC.run_test_text(
+      "file_download_chunk chunksize 0", file_download_chunk, did,
+      "file_download_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunksize = 0 : nat64; "
+      "offset = 0 : nat64 })",
+      "ERROR: chunksize is 0", silent_on_trap, my_principal);
 
   // A rewrite at offset 0 replaces the existing file
   mockIC.run_test_text(

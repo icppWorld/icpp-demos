@@ -48,6 +48,16 @@ void file_upload_chunk() {
   r_in.append("offset", CandidTypeNat64{&offset});
   ic_api.from_wire(r_in);
 
+  // The temporary files of offset 0 use this suffix: a file of that name
+  // would be overwritten by the next upload at offset 0 of its base name
+  const std::string suffix{UPLOAD_TMP_SUFFIX};
+  if (filename.size() >= suffix.size() &&
+      filename.compare(filename.size() - suffix.size(), suffix.size(),
+                       suffix) == 0) {
+    upload_error(ic_api, "ERROR: a filename may not end in " + suffix);
+    return;
+  }
+
   // The 'chunksize' argument is a sanity check of the chunk
   if (chunksize != v.size()) {
     upload_error(ic_api, "ERROR: chunksize (" + std::to_string(chunksize) +
@@ -64,7 +74,8 @@ void file_upload_chunk() {
 
   // Offset 0 starts a new file. It is written under a temporary name and
   // renamed over 'filename' only once it is complete, so a failed rewrite
-  // keeps the existing file as it was.
+  // keeps the existing file as it was. A later chunk is written in place: when
+  // it fails, the file may be partly overwritten.
   std::string path = filename;
   std::ios_base::openmode mode = std::ios::binary | std::ios::out;
   struct stat st;

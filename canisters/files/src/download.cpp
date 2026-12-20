@@ -22,6 +22,12 @@ void print_file_download_summary(const std::string &filename,
   std::cout << msg << std::endl;
 }
 
+static void download_error(IC_API &ic_api, const std::string &msg) {
+  ic_api.to_wire(CandidTypeVariant{
+      "Err", CandidTypeVariant{"Other",
+                               CandidTypeText{"file_download_chunk: " + msg}}});
+}
+
 void file_download_chunk() {
   IC_API ic_api(CanisterQuery{std::string(__func__)}, false);
 
@@ -40,16 +46,20 @@ void file_download_chunk() {
   std::ifstream if_stream;
   std::string msg;
   if (!open_ifstream(filename, std::ios::binary, if_stream, msg)) {
-    ic_api.to_wire(CandidTypeVariant{
-        "Err", CandidTypeVariant{"Other", CandidTypeText{std::string(__func__) +
-                                                         ": " + msg}}});
+    download_error(ic_api, msg);
     return;
   }
 
   // Calculate total file size
   if_stream.seekg(0, std::ios::end);
-  std::uint64_t filesize = if_stream.tellg();
+  std::streamoff end = if_stream.tellg();
   if_stream.seekg(0, std::ios::beg);
+  if (end < 0) { // e.g. 'filename' is a folder
+    download_error(ic_api,
+                   "ERROR: failed to read the size of file " + filename);
+    return;
+  }
+  std::uint64_t filesize = end;
 
   // Clamp 'chunksize' before allocating: anyone can call this query, and a
   // huge 'chunksize' would trap it. Read no more than the bytes left in the
@@ -63,6 +73,15 @@ void file_download_chunk() {
     if_stream.seekg(offset, std::ios::beg);
     if_stream.read(reinterpret_cast<char *>(v.data()), n);
     v.resize(if_stream.gcount()); // Adjust vector size to actual bytes read
+  }
+
+  // No bytes before the end of the file would never be done: a client that
+  // asks for the next chunk would ask for the same one forever
+  if (v.empty() && left > 0) {
+    download_error(ic_api, chunksize == 0
+                               ? "ERROR: chunksize is 0"
+                               : "ERROR: failed to read file " + filename);
+    return;
   }
 
   // Are we done for this file

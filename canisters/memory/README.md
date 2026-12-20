@@ -14,7 +14,7 @@ To run the experiment, follow these instructions.
 
  - We assume you already have icp-cli installed
 
-- [Install](https://docs.icpp.world/installation.html):  
+- [Install](https://icpp-pro.onicai.com/installation.html):  
   ```bash
   pip install icpp-pro
   ```

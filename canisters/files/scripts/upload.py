@@ -122,7 +122,7 @@ def main() -> int:
                 {
                     "filename": canister_filename,
                     "chunk": chunk,
-                    "chunksize": chunksize,
+                    "chunksize": len(chunk),
                     "offset": offset,
                 },
                 verify_certificate=False,

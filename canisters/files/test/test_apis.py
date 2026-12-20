@@ -219,3 +219,81 @@ def test__file_upload_chunk_missing_file(
     )
     expected_response = r'( variant { Ok = record { done = true; chunk = blob "\00\00\00\64\65\66"; offset = 0 : nat64; filesize = 6 : nat64; chunksize = 6 : nat64; } }, )'
     assert flatten_candid_text(response) == expected_response
+
+
+def _upload(
+    network: str, filename: str, chunk: str, chunksize: int, offset: int
+) -> str:
+    return call_canister_api(
+        icp_yaml_path=ICP_YAML_PATH,
+        canister_name=CANISTER_NAME,
+        canister_method="file_upload_chunk",
+        canister_argument=(
+            f'(record {{ filename = "{filename}"; chunk = blob "{chunk}"; '
+            f"chunksize = {chunksize} : nat64; offset = {offset} : nat64 }})"
+        ),
+        network=network,
+    )
+
+
+def _download(network: str, filename: str, chunksize: int, offset: int) -> str:
+    return flatten_candid_text(
+        call_canister_api(
+            icp_yaml_path=ICP_YAML_PATH,
+            canister_name=CANISTER_NAME,
+            canister_method="file_download_chunk",
+            canister_argument=(
+                f'(record {{ filename = "{filename}"; '
+                f"chunksize = {chunksize} : nat64; offset = {offset} : nat64 }})"
+            ),
+            network=network,
+        )
+    )
+
+
+def test__file_download_chunk_huge_chunksize(network: str) -> None:
+    # Anyone can call this query: a huge chunksize is clamped to the bytes left
+    # in the file, instead of trapping. 18446744073709551615 is the largest nat64
+    response = _download(network, "internal_data_file", 18446744073709551615, 42)
+    expected_response = r'( variant { Ok = record { done = true; chunk = blob "data file!"; offset = 42 : nat64; filesize = 52 : nat64; chunksize = 10 : nat64; } }, )'
+    assert response == expected_response
+
+    # An offset past the end of the file returns no bytes
+    response = _download(network, "internal_data_file", 10, 18446744073709551615)
+    assert 'chunk = blob ""' in response, response
+    assert "done = true" in response, response
+
+
+def test__file_upload_chunk_refused(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # A new name each run: the canister keeps its files across runs & upgrades
+    filename = f"refused_{time.time_ns()}.bin"
+    response = _upload(network, filename, "abc", 3, 0)
+    assert "filesize = 3 : nat64" in response, response
+
+    # A chunksize that is not the length of the chunk is refused
+    response = _upload(network, filename, "xyz", 4, 0)
+    assert "is not the length of the chunk" in response, response
+
+    # A chunk that would end past the largest file size (4 GiB) is refused
+    response = _upload(network, filename, "xyz", 3, 4294967294)
+    assert "past the largest file size" in response, response
+
+    # Both left the file as it was
+    response = _download(network, filename, 10, 0)
+    assert 'chunk = blob "abc"' in response, response
+
+
+def test__file_upload_chunk_rewrite(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # Offset 0 starts the file anew: the new content replaces the old one
+    filename = f"rewrite_{time.time_ns()}.bin"
+    for chunk, filesize in (("abcdef", 6), ("xy", 2)):
+        response = _upload(network, filename, chunk, len(chunk), 0)
+        assert f"filesize = {filesize} : nat64" in response, response
+
+    response = _download(network, filename, 10, 0)
+    assert 'chunk = blob "xy"' in response, response
+    assert "filesize = 2 : nat64" in response, response

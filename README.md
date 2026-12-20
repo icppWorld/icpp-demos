@@ -13,6 +13,7 @@ Each sub folder of `canisters` contains a standalone icpp-pro project.
 | counter4me    | An Orthogonal Persistence demo for std::unordered_map<std::string, uint64_t>              |
 | counters      | An Orthogonal Persistence demo for std::vector                                            |
 | files         | A demo of the virtual file system: open/close/read/write, ascii & binary, upload/download |
+| icrc1_client  | An ICRC-1 client: it calls a ledger canister for token info, balance and transfer         |
 | memory        | Orthogonal Persistence of C++ Data Structures on the Internet Computer: A Study           |
 
 ## Setup
@@ -24,7 +25,7 @@ Each sub folder of `canisters` contains a standalone icpp-pro project.
 
 ## Support
 
-For support, kindly create a GitHub Issue as outlined in the [Support](https://icpp-pro.onicai.com/support.html) documentation page.
+For support, join the C++ Community on OpenChat, as described on the [Support](https://icpp-pro.onicai.com/support.html) documentation page.
   
 
 ## Documentation

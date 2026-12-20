@@ -4,6 +4,7 @@
 #include "main.h"
 
 #include <cstdio>
+#include <filesystem>
 #include <iostream>
 
 #include "../src/download.h"
@@ -101,6 +102,76 @@ int main() {
       "4449444c016c0393affe810678c7dda8bb0771aec3faa40b78010000000000000000000e74776f5f6368756e6b732e62696e0600000000000000",
       "4449444c036b01bc8a01016c0582e1b793047eed8c8bae040293affe810678bdbaf9d50778aec3faa40b786d7b0100000106616263646566000000000000000006000000000000000600000000000000",
       silent_on_trap, my_principal);
+
+  // A huge chunksize is clamped to the bytes left in the file: no trap.
+  // 18446744073709551615 is the largest nat64.
+  std::string did = "src/files.did";
+  mockIC.run_test_text("file_download_chunk huge chunksize",
+                       file_download_chunk, did, "file_download_chunk",
+                       "(record { filename = \"two_chunks.bin\"; chunksize = "
+                       "18446744073709551615 : nat64; offset = 0 : nat64 })",
+                       "chunk = blob \"abcdef\"", silent_on_trap,
+                       anonymous_principal);
+  mockIC.run_test_text("file_download_chunk huge chunksize, done",
+                       file_download_chunk, did, "file_download_chunk",
+                       "(record { filename = \"two_chunks.bin\"; chunksize = "
+                       "18446744073709551615 : nat64; offset = 2 : nat64 })",
+                       "done = true", silent_on_trap, anonymous_principal);
+
+  // An offset past the end of the file returns no bytes
+  mockIC.run_test_text(
+      "file_download_chunk offset past the end", file_download_chunk, did,
+      "file_download_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunksize = 10 : nat64; "
+      "offset = 18446744073709551615 : nat64 })",
+      "chunk = blob \"\"", silent_on_trap, anonymous_principal);
+
+  // A chunksize that is not the length of the chunk is refused, and the file
+  // is left as it was
+  mockIC.run_test_text(
+      "file_upload_chunk chunksize mismatch", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunk = blob \"xyz\"; "
+      "chunksize = 4 : nat64; offset = 0 : nat64 })",
+      "is not the length of the chunk", silent_on_trap, my_principal);
+
+  // A chunk that would end past the largest file size is refused
+  mockIC.run_test_text(
+      "file_upload_chunk offset too large", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunk = blob \"xyz\"; "
+      "chunksize = 3 : nat64; offset = 4294967294 : nat64 })",
+      "past the largest file size", silent_on_trap, my_principal);
+
+  // A rewrite at offset 0 that fails keeps the existing file: a folder in
+  // the way of the temporary file makes it fail
+  std::filesystem::create_directory("two_chunks.bin.upload-tmp");
+  mockIC.run_test_text(
+      "file_upload_chunk failed rewrite", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunk = blob \"xyz\"; "
+      "chunksize = 3 : nat64; offset = 0 : nat64 })",
+      "Err", silent_on_trap, my_principal);
+  std::filesystem::remove("two_chunks.bin.upload-tmp");
+  mockIC.run_test_text(
+      "file_download_chunk after refused uploads", file_download_chunk, did,
+      "file_download_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunksize = 6 : nat64; "
+      "offset = 0 : nat64 })",
+      "chunk = blob \"abcdef\"", silent_on_trap, my_principal);
+
+  // A rewrite at offset 0 replaces the existing file
+  mockIC.run_test_text(
+      "file_upload_chunk rewrite", file_upload_chunk, did, "file_upload_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunk = blob \"xy\"; "
+      "chunksize = 2 : nat64; offset = 0 : nat64 })",
+      "filesize = 2", silent_on_trap, my_principal);
+  mockIC.run_test_text(
+      "file_download_chunk after rewrite", file_download_chunk, did,
+      "file_download_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunksize = 6 : nat64; "
+      "offset = 0 : nat64 })",
+      "chunk = blob \"xy\"", silent_on_trap, my_principal);
 
   std::remove("two_chunks.bin");
 

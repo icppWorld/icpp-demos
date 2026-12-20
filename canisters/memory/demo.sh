@@ -25,14 +25,16 @@ icp identity principal --identity "$ICPP_PRO_TEST_IDENTITY" >/dev/null 2>&1 || \
 echo " "
 echo "--------------------------------------------------"
 echo "Building the OS native debug executable with icpp-pro"
-icpp build-native --to-compile all
+# The native step runs first: stop here when it fails, instead of going on
+# to the network, the deploy and the tests
+icpp build-native --to-compile all || exit 1
 # icpp build-native --to-compile mine
 
 #######################################################################
 echo " "
 echo "--------------------------------------------------"
 echo "Running the OS native debug executable"
-icpp run-native
+icpp run-native || exit 1
 
 #######################################################################
 echo " "

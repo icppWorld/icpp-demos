@@ -1,6 +1,7 @@
 #include "download.h"
 #include "utils.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <stdio.h>
@@ -50,14 +51,22 @@ void file_download_chunk() {
   std::uint64_t filesize = if_stream.tellg();
   if_stream.seekg(0, std::ios::beg);
 
-  // Read 'chunksize' bytes from 'filename', starting at 'offset' and store them in 'v'
-  std::vector<uint8_t> v(chunksize);
-  if_stream.seekg(offset, std::ios::beg);
-  if_stream.read(reinterpret_cast<char *>(v.data()), chunksize);
-  v.resize(if_stream.gcount()); // Adjust vector size to actual bytes read
+  // Clamp 'chunksize' before allocating: anyone can call this query, and a
+  // huge 'chunksize' would trap it. Read no more than the bytes left in the
+  // file, and no more than fits in a reply.
+  std::uint64_t left = offset < filesize ? filesize - offset : 0;
+  std::uint64_t n = std::min({chunksize, left, MAX_DOWNLOAD_CHUNKSIZE});
+
+  // Read 'n' bytes from 'filename', starting at 'offset' and store them in 'v'
+  std::vector<uint8_t> v(n);
+  if (n > 0) {
+    if_stream.seekg(offset, std::ios::beg);
+    if_stream.read(reinterpret_cast<char *>(v.data()), n);
+    v.resize(if_stream.gcount()); // Adjust vector size to actual bytes read
+  }
 
   // Are we done for this file
-  bool done = offset + chunksize >= filesize;
+  bool done = offset + v.size() >= filesize;
 
   print_file_download_summary(filename, filesize, v, offset, done);
 

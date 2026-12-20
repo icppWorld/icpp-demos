@@ -5,6 +5,11 @@ for an ephemeral gateway port (`gateway.port: 0`), so the canisters do not
 collide and can be built, deployed and tested **in parallel**. Under dfx this
 was impossible: there was a single global replica on a fixed port.
 
+By default a quarter of the cores run at once: `icpp build-wasm` already uses
+every core and each canister starts its own local network, so more at once can
+exhaust a laptop. CI passes `--jobs` explicitly (the Makefile's `JOBS`).
+`--canister NAME` (repeatable) tests only those canisters.
+
 Use `--jobs 1` to fall back to running them one at a time, which produces a
 simpler log when you are debugging a single canister.
 
@@ -26,6 +31,8 @@ from typing import List, Tuple
 
 import typer
 from icpp.run_shell_cmd import run_shell_cmd
+
+from scripts.canister_filter import select_canisters
 
 SCRIPTS_PATH = Path(__file__).parent
 ROOT_PATH = Path(__file__).parent.parent
@@ -174,6 +181,15 @@ def test_canister(canister_path: Path, identity: str) -> Tuple[str, bool, List[s
         network_stop(canister_path)
 
 
+def default_jobs(n_canisters: int) -> int:
+    """How many canisters to run concurrently, by default.
+
+    `icpp build-wasm` already parallelises across compile units, so one
+    canister per core would oversubscribe: a quarter of the cores.
+    """
+    return max(1, min(n_canisters, (os.cpu_count() or 1) // 4))
+
+
 def main() -> int:
     """Build, deploy & pytest every canister, in parallel by default."""
     canister_paths = sorted(
@@ -186,11 +202,21 @@ def main() -> int:
     parser.add_argument(
         "--jobs",
         type=int,
-        default=min(len(canister_paths), os.cpu_count() or 1),
+        default=default_jobs(len(canister_paths)),
         help="how many canisters to build & test concurrently (1 = serial)",
+    )
+    parser.add_argument(
+        "--canister",
+        action="append",
+        help="test only this canister (repeatable); default: all canisters",
     )
     args = parser.parse_args()
     jobs = max(1, args.jobs)
+    selected = select_canisters(canister_paths, args.canister)
+    if selected is None:
+        return 1
+    canister_paths = selected
+    jobs = min(jobs, len(canister_paths))
 
     # Resolved up front, so a missing identity is one clear error before
     # anything is built, rather than six failing deploys.

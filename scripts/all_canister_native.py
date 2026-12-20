@@ -8,6 +8,8 @@ import typer
 from icpp.memory_guard import DEFAULT_MAX_GB
 from icpp.run_shell_cmd import run_shell_cmd
 
+from scripts.canister_filter import select_canisters
+
 ROOT_PATH = Path(__file__).parent.parent
 
 
@@ -20,9 +22,20 @@ def main() -> int:
         default=DEFAULT_MAX_GB,
         help="memory limit of each native run, in GiB",
     )
+    parser.add_argument(
+        "--canister",
+        action="append",
+        help="test only this canister (repeatable); default: all canisters",
+    )
     args = parser.parse_args()
 
-    canister_paths = list((ROOT_PATH / "canisters").glob("*"))
+    canister_paths = sorted(
+        p for p in (ROOT_PATH / "canisters").glob("*") if (p / "icp.yaml").exists()
+    )
+    selected = select_canisters(canister_paths, args.canister)
+    if selected is None:
+        return 1
+    canister_paths = selected
     for canister_path in canister_paths:
         typer.echo(f"====\nTesting canister: {canister_path.name}")
 

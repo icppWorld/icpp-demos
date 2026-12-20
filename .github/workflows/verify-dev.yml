@@ -2,13 +2,32 @@ name: verify-dev
 
 # icpp-demos' tests against a development install of icpp-pro & icpp-candid.
 # icpp-pro's siblings-verify workflow calls it (workflow_call) on every push
-# that changes its code; it also runs by hand:
+# that changes its code; it also runs on every pull request that changes the
+# demos, their scripts or this workflow, and by hand:
 #   gh workflow run verify-dev.yml -R icppWorld/icpp-demos
+#
+# On a pull request, icpp-pro and icpp-candid are tested at the branch of the
+# same name as the pull request's, when they have one, else main: a change that
+# spans repos is tested as a whole. The run takes about 40 minutes; it is not a
+# required check.
 #
 # Lives here, so that adding or changing it does not change the icpp-pro commit
 # that is being released.
 
 on:
+  pull_request:
+    paths:
+      - "canisters/**"
+      - "scripts/**"
+      - "Makefile"
+      - "requirements.txt"
+      - "version_clang.txt"
+      - "pytest.ini"
+      - "pre-commit-*"
+      - ".pylintrc"
+      - ".mypy.ini"
+      - ".clang-format"
+      - ".github/workflows/verify-dev.yml"
   workflow_dispatch:
     inputs:
       icpp-pro-ref:
@@ -37,8 +56,55 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces its older run: the run takes
+# 40 minutes. A call from icpp-pro (workflow_call, whatever event started it)
+# and a dispatch keep their own group, per run.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.repository == 'icppWorld/icpp-demos' && format('verify-dev-pr-{0}', github.event.pull_request.number) || format('verify-dev-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.repository == 'icppWorld/icpp-demos' }}
+
 jobs:
+  refs:
+    runs-on: ubuntu-latest
+    outputs:
+      icpp-pro-ref: ${{ steps.refs.outputs.icpp-pro-ref }}
+      icpp-candid-ref: ${{ steps.refs.outputs.icpp-candid-ref }}
+    steps:
+      # The inputs when given (a call or a dispatch). On a pull request the
+      # branch of the same name, else main.
+      - id: refs
+        env:
+          INPUT_PRO: ${{ inputs.icpp-pro-ref }}
+          INPUT_CANDID: ${{ inputs.icpp-candid-ref }}
+          # Not from a fork: its branch name says nothing about the siblings'
+          BRANCH: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
+        run: |
+          set -euo pipefail
+          # ls-remote: 0 found, 2 not found, anything else is an error. An error
+          # must fail the run: falling back to main would test the wrong pair
+          # and say nothing.
+          resolve() { # repository, input
+            local status=0
+            if [ -n "$2" ]; then echo "$2"; return; fi
+            if [ -z "$BRANCH" ]; then echo main; return; fi
+            git ls-remote --exit-code --heads "https://github.com/icppWorld/$1" "refs/heads/$BRANCH" >/dev/null || status=$?
+            case "$status" in
+              0) echo "$BRANCH" ;;
+              2) echo main ;;
+              *) echo "::error::git ls-remote of $1 failed ($status)" >&2; return 1 ;;
+            esac
+          }
+          # Assigned first, so a failed resolve stops the step (set -e does
+          # not apply inside the argument of echo)
+          pro=$(resolve icpp-pro "$INPUT_PRO")
+          candid=$(resolve icpp-candid "$INPUT_CANDID")
+          {
+            echo "icpp-pro-ref=$pro"
+            echo "icpp-candid-ref=$candid"
+          } | tee -a "$GITHUB_OUTPUT"
+
   verify-dev:
+    needs: refs
     runs-on: ubuntu-latest
 
     env:
@@ -73,7 +139,7 @@ jobs:
           persist-credentials: false
           repository: icppWorld/icpp-pro
           path: icpp-pro
-          ref: ${{ inputs.icpp-pro-ref }}
+          ref: ${{ needs.refs.outputs.icpp-pro-ref }}
 
       - name: checkout icpp-candid
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,7 +147,7 @@ jobs:
           persist-credentials: false
           repository: icppWorld/icpp-candid
           path: icpp-pro/icpp-candid
-          ref: ${{ inputs.icpp-candid-ref }}
+          ref: ${{ needs.refs.outputs.icpp-candid-ref }}
       # -------------------------------------------------------------------
 
       - name: install

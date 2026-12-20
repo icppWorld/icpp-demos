@@ -71,9 +71,12 @@ all-tests: all-static all-canister-native all-canister-deploy-local-pytest
 # JOBS controls how many canisters are built & tested concurrently.
 # Each canister gets its own local network on an ephemeral port, so they do
 # not collide. Use JOBS=1 for a simple, serial log when debugging one canister.
+# Without JOBS, a quarter of the cores (CI passes JOBS explicitly).
+# CANISTERS = only these canisters (space separated); default: all.
 JOBS ?=
+CANISTERS ?=
 all-canister-deploy-local-pytest: icpp-demos-test-identity
-	@python -m scripts.all_canister_deploy_local_pytest $(if $(JOBS),--jobs $(JOBS),)
+	@python -m scripts.all_canister_deploy_local_pytest $(if $(JOBS),--jobs $(JOBS),) $(foreach c,$(CANISTERS),--canister $(c))
 
 # Creates $(ICPP_PRO_TEST_IDENTITY) if it does not exist yet. It is never
 # switched to: `icp identity default <name>` would rewrite the machine-wide
@@ -113,8 +116,9 @@ api-reference-deploy-ic: require-identity
 # 2026-12-18).
 NATIVE_MAX_GB ?= 0.5
 
+# CANISTERS = only these canisters (space separated); default: all.
 all-canister-native:
-	@python -m scripts.all_canister_native --max-gb $(NATIVE_MAX_GB)
+	@python -m scripts.all_canister_native --max-gb $(NATIVE_MAX_GB) $(foreach c,$(CANISTERS),--canister $(c))
 
 .PHONY: all-static
 all-static: \

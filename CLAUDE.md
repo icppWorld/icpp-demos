@@ -40,6 +40,7 @@ when a change here relates to an icpp-pro feature or release.
 | `make all-canister-native`                     | Build & run every canister's Mock IC executable      |
 | `make all-canister-deploy-local-pytest`        | Build wasm, deploy to local networks, pytest         |
 | `make all-canister-deploy-local-pytest JOBS=1` | Same, serial, with live output (debugging)           |
+| `... CANISTERS=files`                          | Either `all-canister-*` target, for these canisters  |
 
 The native tests run `build-native/mockic.exe` through `icpp run-native`, under
 a memory guard. Never run `mockic.exe` directly: natively nothing caps its
@@ -52,6 +53,30 @@ kills the run, prints an ERROR and fails, in CI too. A debugger on
 Python environment: the icpp-pro dev env with demos extras —
 `make -C ../icpp-pro install-python-w-demos` (see
 `../icpp-pro/README-contributors-guide.md`).
+
+## What runs where
+
+CI runs the full suite: `verify-dev.yml` (about 25 minutes) runs `make all-tests`
+on every pull request that changes the demos, their scripts or the workflow, and
+icpp-pro's `siblings-verify` calls it on its pushes. It is not a required check.
+Pull request, icpp-pro and icpp-candid are tested at the branches of the same
+name when those exist, else main.
+
+On the laptop run only the canisters a change touches, e.g.
+`make all-canister-native CANISTERS=files` and
+`make all-canister-deploy-local-pytest CANISTERS=files`. Without `JOBS`, a
+quarter of the cores run at once; each canister builds with every core and
+starts its own local network, so never raise `JOBS` on a laptop. Do not run
+`make all-tests` there, and after a crash or an out-of-memory error never
+restart the same run unchanged.
+
+## Contributing
+
+The review process is icpp-pro's: see the Contributing section of
+`../icpp-pro/README.md` (`/code-review` and `/security-review` until clean
+before each push; CodeRabbit on GitHub never blocks). A change that spans repos
+uses the same branch name in each. A fix that belongs in icpp-pro goes there
+first, by handoff, not as a workaround here.
 
 ## Testing identity
 

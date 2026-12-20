@@ -179,6 +179,12 @@ int main() {
       "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
       "is reserved", silent_on_trap, my_principal);
   mockIC.run_test_text(
+      "file_upload_chunk temporary name in capitals", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \".FILE_UPLOAD_CHUNK.TMP\"; chunk = blob "
+      "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
+      "is reserved", silent_on_trap, my_principal);
+  mockIC.run_test_text(
       "file_upload_chunk temporary name in a folder", file_upload_chunk, did,
       "file_upload_chunk",
       "(record { filename = \"./.file_upload_chunk.tmp\"; chunk = blob "
@@ -193,6 +199,15 @@ int main() {
       "(record { filename = \"two_chunks.bin\"; chunksize = 0 : nat64; "
       "offset = 0 : nat64 })",
       "ERROR: chunksize is 0", silent_on_trap, my_principal);
+
+  // A first chunk into a folder that does not exist fails, and says so
+  mockIC.run_test_text(
+      "file_upload_chunk missing folder", file_upload_chunk, did,
+      "file_upload_chunk",
+      "(record { filename = \"no_such_folder/a.bin\"; chunk = blob \"xyz\"; "
+      "chunksize = 3 : nat64; offset = 0 : nat64 })",
+      "failed to open ofstream for file no_such_folder/a.bin", silent_on_trap,
+      my_principal);
 
   // A rewrite at offset 0 replaces the existing file
   mockIC.run_test_text(

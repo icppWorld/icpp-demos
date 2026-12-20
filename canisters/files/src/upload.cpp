@@ -1,6 +1,8 @@
 #include "upload.h"
 #include "utils.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -19,9 +21,10 @@ void print_file_upload_summary(const std::string &filename,
   std::cout << msg << std::endl;
 }
 
-// The temporary file that a chunk at offset 0 is written to. One fixed, short
-// name: it adds nothing to the length of the caller's filename. An upload runs
-// in one message, so no two uploads use it at the same time.
+// The temporary file that a chunk at offset 0 is written to, in the folder of
+// the file: a rename within one folder stays on one filesystem. One fixed,
+// short name: it adds nothing to the length of the caller's filename. An
+// upload runs in one message, so no two uploads use it at the same time.
 static const char UPLOAD_TMP_FILENAME[] = ".file_upload_chunk.tmp";
 
 static void upload_error(IC_API &ic_api, const std::string &msg) {
@@ -51,9 +54,15 @@ void file_upload_chunk() {
   ic_api.from_wire(r_in);
 
   // The temporary file is not for uploads: the next upload at offset 0
-  // would overwrite it. Its name is refused in any folder, so that no other
-  // spelling of its path (e.g. "./" before it) gets through.
-  std::string basename = filename.substr(filename.find_last_of("/\\") + 1);
+  // would overwrite it. Its name is refused in any folder and in any case, so
+  // that no other spelling of its path gets through, also on a host whose
+  // filesystem ignores case (a native build).
+  std::string::size_type slash = filename.find_last_of("/\\");
+  std::string folder =
+      slash == std::string::npos ? "" : filename.substr(0, slash + 1);
+  std::string basename = filename.substr(folder.size());
+  std::transform(basename.begin(), basename.end(), basename.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
   if (basename == UPLOAD_TMP_FILENAME) {
     upload_error(ic_api, "ERROR: the filename " + filename + " is reserved");
     return;
@@ -82,7 +91,7 @@ void file_upload_chunk() {
   struct stat st;
   bool existed = false;
   if (offset == 0) {
-    path = UPLOAD_TMP_FILENAME;
+    path = folder + UPLOAD_TMP_FILENAME;
     mode |= std::ios::trunc; // truncate the file to zero length
   } else {
     existed = stat(filename.c_str(), &st) == 0;
@@ -113,7 +122,12 @@ void file_upload_chunk() {
 #ifdef _WIN32
     std::remove(filename.c_str());
 #endif
-    ok = std::rename(path.c_str(), filename.c_str()) == 0;
+    if (std::rename(path.c_str(), filename.c_str()) != 0) {
+      std::remove(path.c_str());
+      upload_error(ic_api, "ERROR: failed to move the temporary file " + path +
+                               " to " + filename);
+      return;
+    }
   }
   if (!ok || stat(filename.c_str(), &st) != 0) {
     if (offset == 0 || !existed) {

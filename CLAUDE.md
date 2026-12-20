@@ -9,7 +9,7 @@ icpp-demos holds the example C++ smart contracts for
 [icpp-pro](https://icpp-pro.onicai.com). Every subfolder of `canisters/` is a
 standalone icpp-pro project (`icpp.toml` + `icp.yaml` + `src/` + `native/` +
 `test/` + `demo.sh`): `api_reference`, `counter`, `counter4me`, `counters`,
-`files`, `memory`.
+`files`, `icrc1_client`, `memory`.
 
 This repo is part of the icpp-pro repo family. The feature-development and
 release process lives in `../icpp-pro/README-feature-guide.md` — follow it
@@ -41,6 +41,9 @@ when a change here relates to an icpp-pro feature or release.
 | `make all-canister-deploy-local-pytest`        | Build wasm, deploy to local networks, pytest         |
 | `make all-canister-deploy-local-pytest JOBS=1` | Same, serial, with live output (debugging)           |
 | `... CANISTERS=files`                          | Either `all-canister-*` target, for these canisters  |
+
+The native tests in Candid text (`mockIC.run_test_text`) run `didc`: install it
+once with `make install-didc` from icpp-pro's root.
 
 The native tests run `build-native/mockic.exe` through `icpp run-native`, under
 a memory guard. Never run `mockic.exe` directly: natively nothing caps its

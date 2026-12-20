@@ -19,8 +19,10 @@ void print_file_upload_summary(const std::string &filename,
   std::cout << msg << std::endl;
 }
 
-// The suffix of the temporary file that a chunk at offset 0 is written to
-static const char UPLOAD_TMP_SUFFIX[] = ".upload-tmp";
+// The temporary file that a chunk at offset 0 is written to. One fixed, short
+// name: it adds nothing to the length of the caller's filename. An upload runs
+// in one message, so no two uploads use it at the same time.
+static const char UPLOAD_TMP_FILENAME[] = ".file_upload_chunk.tmp";
 
 static void upload_error(IC_API &ic_api, const std::string &msg) {
   ic_api.to_wire(CandidTypeVariant{
@@ -48,13 +50,10 @@ void file_upload_chunk() {
   r_in.append("offset", CandidTypeNat64{&offset});
   ic_api.from_wire(r_in);
 
-  // The temporary files of offset 0 use this suffix: a file of that name
-  // would be overwritten by the next upload at offset 0 of its base name
-  const std::string suffix{UPLOAD_TMP_SUFFIX};
-  if (filename.size() >= suffix.size() &&
-      filename.compare(filename.size() - suffix.size(), suffix.size(),
-                       suffix) == 0) {
-    upload_error(ic_api, "ERROR: a filename may not end in " + suffix);
+  // The temporary file is not for uploads: the next upload at offset 0
+  // would overwrite it
+  if (filename == UPLOAD_TMP_FILENAME) {
+    upload_error(ic_api, "ERROR: the filename " + filename + " is reserved");
     return;
   }
 
@@ -81,7 +80,7 @@ void file_upload_chunk() {
   struct stat st;
   bool existed = false;
   if (offset == 0) {
-    path = filename + UPLOAD_TMP_SUFFIX;
+    path = UPLOAD_TMP_FILENAME;
     mode |= std::ios::trunc; // truncate the file to zero length
   } else {
     existed = stat(filename.c_str(), &st) == 0;
@@ -96,7 +95,7 @@ void file_upload_chunk() {
   std::ofstream of_stream;
   std::string msg;
   if (!open_ofstream(path, mode, of_stream, msg)) {
-    upload_error(ic_api, msg);
+    upload_error(ic_api, "ERROR: failed to open ofstream for file " + filename);
     return;
   }
 

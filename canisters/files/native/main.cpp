@@ -62,7 +62,7 @@ int main() {
   // first, without emptying the file. A run that stopped early may have left
   // the folder of the failed-rewrite test below.
   std::remove("two_chunks.bin");
-  std::filesystem::remove_all("two_chunks.bin.upload-tmp");
+  std::filesystem::remove_all(".file_upload_chunk.tmp");
 
   // A first chunk at an offset creates the file.
   // '(record { filename = "two_chunks.bin"; chunk = blob "def"; chunksize = 3 : nat64; offset = 3 : nat64 })' ->
@@ -147,9 +147,8 @@ int main() {
 
   // A rewrite at offset 0 that fails keeps the existing file: a folder in
   // the way of the temporary file makes it fail
-  if (!std::filesystem::create_directory("two_chunks.bin.upload-tmp")) {
-    std::cout << "ERROR: could not create two_chunks.bin.upload-tmp"
-              << std::endl;
+  if (!std::filesystem::create_directory(".file_upload_chunk.tmp")) {
+    std::cout << "ERROR: could not create .file_upload_chunk.tmp" << std::endl;
     return 1;
   }
   mockIC.run_test_text(
@@ -158,7 +157,7 @@ int main() {
       "(record { filename = \"two_chunks.bin\"; chunk = blob \"xyz\"; "
       "chunksize = 3 : nat64; offset = 0 : nat64 })",
       "Err", silent_on_trap, my_principal);
-  std::filesystem::remove("two_chunks.bin.upload-tmp");
+  std::filesystem::remove(".file_upload_chunk.tmp");
   mockIC.run_test_text(
       "file_download_chunk after refused uploads", file_download_chunk, did,
       "file_download_chunk",
@@ -166,13 +165,13 @@ int main() {
       "offset = 0 : nat64 })",
       "chunk = blob \"abcdef\"", silent_on_trap, my_principal);
 
-  // A filename with the suffix of the temporary files is refused
+  // The name of the temporary file is refused
   mockIC.run_test_text(
       "file_upload_chunk temporary name", file_upload_chunk, did,
       "file_upload_chunk",
-      "(record { filename = \"two_chunks.bin.upload-tmp\"; chunk = blob "
+      "(record { filename = \".file_upload_chunk.tmp\"; chunk = blob "
       "\"xyz\"; chunksize = 3 : nat64; offset = 0 : nat64 })",
-      "may not end in .upload-tmp", silent_on_trap, my_principal);
+      "is reserved", silent_on_trap, my_principal);
 
   // A chunksize of 0 before the end of the file is refused: a client would
   // never be done

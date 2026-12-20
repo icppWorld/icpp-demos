@@ -251,20 +251,27 @@ def _download(network: str, filename: str, chunksize: int, offset: int) -> str:
     )
 
 
-def test__file_download_chunk_huge_chunksize(network: str) -> None:
+def test__file_download_chunk_huge_chunksize(
+    network: str, identity_default: Dict[str, str]
+) -> None:
+    # A new name each run: the canister keeps its files across runs & upgrades
+    filename = f"huge_{time.time_ns()}.bin"
+    response = _upload(network, filename, "abcdefghij", 10, 0)
+    assert "filesize = 10 : nat64" in response, response
+
     # Anyone can call this query: a huge chunksize is clamped to the bytes left
     # in the file, instead of trapping. 18446744073709551615 is the largest nat64
-    response = _download(network, "internal_data_file", 18446744073709551615, 42)
-    expected_response = r'( variant { Ok = record { done = true; chunk = blob "data file!"; offset = 42 : nat64; filesize = 52 : nat64; chunksize = 10 : nat64; } }, )'
+    response = _download(network, filename, 18446744073709551615, 4)
+    expected_response = '( variant { Ok = record { done = true; chunk = blob "efghij"; offset = 4 : nat64; filesize = 10 : nat64; chunksize = 6 : nat64; } }, )'
     assert response == expected_response
 
     # A chunksize of 0 before the end of the file is refused: a client that
     # asks for the next chunk would never be done
-    response = _download(network, "internal_data_file", 0, 0)
+    response = _download(network, filename, 0, 0)
     assert "ERROR: chunksize is 0" in response, response
 
     # An offset past the end of the file returns no bytes
-    response = _download(network, "internal_data_file", 10, 18446744073709551615)
+    response = _download(network, filename, 10, 18446744073709551615)
     assert 'chunk = blob ""' in response, response
     assert "done = true" in response, response
 
@@ -285,9 +292,9 @@ def test__file_upload_chunk_refused(
     response = _upload(network, filename, "xyz", 3, 4294967294)
     assert "past the largest file size" in response, response
 
-    # A filename with the suffix of the temporary files is refused
-    response = _upload(network, f"{filename}.upload-tmp", "xyz", 3, 0)
-    assert "may not end in .upload-tmp" in response, response
+    # The name of the temporary file is refused
+    response = _upload(network, ".file_upload_chunk.tmp", "xyz", 3, 0)
+    assert "is reserved" in response, response
 
     # They all left the file as it was
     response = _download(network, filename, 10, 0)

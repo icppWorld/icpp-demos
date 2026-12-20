@@ -106,8 +106,10 @@ void file_upload_chunk() {
   std::ofstream of_stream;
   std::string msg;
   if (!open_ofstream(path, mode, of_stream, msg)) {
-    upload_error(ic_api, "ERROR: failed to open ofstream for file " + filename +
-                             (offset == 0 ? " (" + msg + ")" : ""));
+    upload_error(
+        ic_api,
+        "ERROR: failed to open ofstream for file " + filename +
+            (offset == 0 ? " (via the temporary file " + path + ")" : ""));
     return;
   }
 

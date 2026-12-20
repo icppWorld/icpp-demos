@@ -8,7 +8,7 @@ name: verify-dev
 #
 # On a pull request, icpp-pro and icpp-candid are tested at the branch of the
 # same name as the pull request's, when they have one, else main: a change that
-# spans repos is tested as a whole. The run takes about 25 minutes; it is not a
+# spans repos is tested as a whole. The run takes about 40 minutes; it is not a
 # required check.
 #
 # Lives here, so that adding or changing it does not change the icpp-pro commit
@@ -57,7 +57,7 @@ permissions:
   contents: read
 
 # A newer push to a pull request replaces its older run: the run takes
-# 25 minutes. A call from icpp-pro (workflow_call, whatever event started it)
+# 40 minutes. A call from icpp-pro (workflow_call, whatever event started it)
 # and a dispatch keep their own group, per run.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && github.repository == 'icppWorld/icpp-demos' && format('verify-dev-pr-{0}', github.event.pull_request.number) || format('verify-dev-{0}', github.run_id) }}

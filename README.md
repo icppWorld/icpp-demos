@@ -19,6 +19,7 @@ Each sub folder of `canisters` contains a standalone icpp-pro project.
 ## Setup
 
 - Follow the [icpp-pro installation](https://icpp-pro.onicai.com/installation.html) instructions
+- Install `didc`, which the native tests in Candid text run: `make install-didc` from the icpp-pro repo's root
 - Then check the README for each canister
   - Basically just run the `demo.sh`
 

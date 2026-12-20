@@ -62,7 +62,8 @@ int main() {
   // first, without emptying the file. A run that stopped early may have left
   // the folder of the failed-rewrite test below.
   std::remove("two_chunks.bin");
-  std::filesystem::remove_all(".file_upload_chunk.tmp");
+  std::error_code ec;
+  std::filesystem::remove_all(".file_upload_chunk.tmp", ec);
 
   // A first chunk at an offset creates the file.
   // '(record { filename = "two_chunks.bin"; chunk = blob "def"; chunksize = 3 : nat64; offset = 3 : nat64 })' ->
@@ -114,11 +115,14 @@ int main() {
                        "18446744073709551615 : nat64; offset = 0 : nat64 })",
                        "chunk = blob \"abcdef\"", silent_on_trap,
                        anonymous_principal);
-  mockIC.run_test_text("file_download_chunk huge chunksize, done",
-                       file_download_chunk, did, "file_download_chunk",
-                       "(record { filename = \"two_chunks.bin\"; chunksize = "
-                       "18446744073709551615 : nat64; offset = 2 : nat64 })",
-                       "done = true", silent_on_trap, anonymous_principal);
+  mockIC.run_test_text(
+      "file_download_chunk huge chunksize, done", file_download_chunk, did,
+      "file_download_chunk",
+      "(record { filename = \"two_chunks.bin\"; chunksize = "
+      "18446744073709551615 : nat64; offset = 2 : nat64 })",
+      "done = true; chunk = blob \"cdef\"; offset = 2 : nat64; "
+      "filesize = 6 : nat64; chunksize = 4 : nat64;",
+      silent_on_trap, anonymous_principal);
 
   // An offset past the end of the file returns no bytes
   mockIC.run_test_text(
@@ -157,8 +161,9 @@ int main() {
       "file_upload_chunk",
       "(record { filename = \"two_chunks.bin\"; chunk = blob \"xyz\"; "
       "chunksize = 3 : nat64; offset = 0 : nat64 })",
-      "Err", silent_on_trap, my_principal);
-  std::filesystem::remove(".file_upload_chunk.tmp");
+      "failed to open ofstream for file two_chunks.bin", silent_on_trap,
+      my_principal);
+  std::filesystem::remove(".file_upload_chunk.tmp", ec);
   mockIC.run_test_text(
       "file_download_chunk after refused uploads", file_download_chunk, did,
       "file_download_chunk",
@@ -194,13 +199,15 @@ int main() {
       "file_upload_chunk rewrite", file_upload_chunk, did, "file_upload_chunk",
       "(record { filename = \"two_chunks.bin\"; chunk = blob \"xy\"; "
       "chunksize = 2 : nat64; offset = 0 : nat64 })",
-      "filesize = 2", silent_on_trap, my_principal);
+      "filesize = 2 : nat64", silent_on_trap, my_principal);
   mockIC.run_test_text(
       "file_download_chunk after rewrite", file_download_chunk, did,
       "file_download_chunk",
       "(record { filename = \"two_chunks.bin\"; chunksize = 6 : nat64; "
       "offset = 0 : nat64 })",
-      "chunk = blob \"xy\"", silent_on_trap, my_principal);
+      "chunk = blob \"xy\"; offset = 0 : nat64; filesize = 2 : nat64; "
+      "chunksize = 2 : nat64;",
+      silent_on_trap, my_principal);
 
   std::remove("two_chunks.bin");
 

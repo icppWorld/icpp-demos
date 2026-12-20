@@ -53,7 +53,7 @@ void file_upload_chunk() {
   // The temporary file is not for uploads: the next upload at offset 0
   // would overwrite it. Its name is refused in any folder, so that no other
   // spelling of its path (e.g. "./" before it) gets through.
-  std::string basename = filename.substr(filename.find_last_of('/') + 1);
+  std::string basename = filename.substr(filename.find_last_of("/\\") + 1);
   if (basename == UPLOAD_TMP_FILENAME) {
     upload_error(ic_api, "ERROR: the filename " + filename + " is reserved");
     return;
@@ -97,7 +97,8 @@ void file_upload_chunk() {
   std::ofstream of_stream;
   std::string msg;
   if (!open_ofstream(path, mode, of_stream, msg)) {
-    upload_error(ic_api, "ERROR: failed to open ofstream for file " + filename);
+    upload_error(ic_api, "ERROR: failed to open ofstream for file " + filename +
+                             (offset == 0 ? " (" + msg + ")" : ""));
     return;
   }
 

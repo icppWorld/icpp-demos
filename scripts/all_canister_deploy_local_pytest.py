@@ -7,7 +7,7 @@ was impossible: there was a single global replica on a fixed port.
 
 By default a quarter of the cores run at once: `icpp build-wasm` already uses
 every core and each canister starts its own local network, so more at once can
-exhaust a laptop. CI passes `--jobs` explicitly (the Makefile's `JOBS`).
+exhaust the machine. CI passes `--jobs` explicitly (the Makefile's `JOBS`).
 `--canister NAME` (repeatable) tests only those canisters.
 
 Use `--jobs 1` to fall back to running them one at a time, which produces a

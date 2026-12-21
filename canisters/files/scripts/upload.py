@@ -39,8 +39,8 @@ def read_file_bytes(file_path: Path) -> bytes:
 
 
 def generate_chunks(data: bytes, chunksize: int) -> Generator[bytes, None, None]:
-    """Generator function to iterate over chunks"""
-    for i in range(0, len(data), chunksize):
+    """Generator function to iterate over chunks; empty data is one empty chunk"""
+    for i in range(0, max(len(data), 1), chunksize):
         yield data[i : i + chunksize]
 
 
@@ -100,6 +100,8 @@ def main() -> int:
     # Iterate over all chunks
     offset = 0
     for i, chunk in enumerate(generate_chunks(file_bytes, chunksize)):
+        # An empty file is complete after its one empty chunk
+        progress = (offset + len(chunk)) / len(file_bytes) * 100 if file_bytes else 100
         if DEBUG_VERBOSE == 0:
             pass
         elif DEBUG_VERBOSE == 1:
@@ -107,15 +109,16 @@ def main() -> int:
                 f"chunk size = {len(chunk)} "
                 f"len(file_bytes) = {len(file_bytes)} "
                 f"offset = {offset} bytes "
-                f"({((offset+len(chunk)) / len(file_bytes) * 100):.1f}%)"
+                f"({progress:.1f}%)"
             )
         else:
             print("+++++++++++++++++++++++++++++++++++++++++++++++++++++")
             print(f"Sending candid for {len(chunk)} bytes :")
             print(f"- i         = {i}")
-            print(f"- progress  = {offset+len(chunk) / len(file_bytes) * 100:.1f} % ")
-            print(f"- chunk[0]  = {chunk[0]}")
-            print(f"- chunk[-1] = {chunk[-1]}")
+            print(f"- progress  = {progress:.1f} % ")
+            if chunk:
+                print(f"- chunk[0]  = {chunk[0]}")
+                print(f"- chunk[-1] = {chunk[-1]}")
 
         result = extract_variant(
             canister_instance.file_upload_chunk(

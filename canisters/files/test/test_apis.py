@@ -387,12 +387,44 @@ def test__scripts_upload_download(network: str, identity: str, tmp_path: Path) -
     assert target.read_bytes() == content
 
 
+def test__scripts_upload_empty_file(
+    network: str, identity: str, tmp_path: Path
+) -> None:
+    # The upload of an empty file replaces the file in the canister, too
+    filename = "scripts_empty.bin"
+    response = _upload(network, filename, "abc", 3, 0)
+    assert "filesize = 3 : nat64" in response, response
+
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"")
+    result = _run_script(
+        "upload",
+        f"--canister-filename={filename}",
+        str(source),
+        network=network,
+        identity=identity,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    target = tmp_path / "target.bin"
+    result = _run_script(
+        "download",
+        f"--local-filename={target}",
+        filename,
+        network=network,
+        identity=identity,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert target.read_bytes() == b""
+
+
+@pytest.mark.parametrize("script", ["upload", "download"])
 @pytest.mark.parametrize("chunksize", ["0", "-5"])
-def test__scripts_upload_chunksize_refused(
-    network: str, identity: str, chunksize: str
+def test__scripts_chunksize_refused(
+    network: str, identity: str, script: str, chunksize: str
 ) -> None:
     result = _run_script(
-        "upload", f"--chunksize={chunksize}", "x", network=network, identity=identity
+        script, f"--chunksize={chunksize}", "x", network=network, identity=identity
     )
     assert result.returncode == 2, result.stdout + result.stderr
     assert f"must be 1 or more, not {chunksize}" in result.stderr, result.stderr

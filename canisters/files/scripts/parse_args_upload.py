@@ -3,6 +3,14 @@
 import argparse
 
 
+def positive_int(text: str) -> int:
+    """An argparse type: an integer of 1 or more"""
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be 1 or more, not {value}")
+    return value
+
+
 def parse_args() -> argparse.Namespace:
     """Returns the command line arguments"""
     parser = argparse.ArgumentParser(description="Upload a file")
@@ -43,9 +51,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--chunksize",
-        type=int,
+        type=positive_int,
         default=2000000,
-        help="Chunk Size used during file download, in bytes",
+        help="Chunk Size used during file upload, in bytes; 1 or more",
     )
 
     args = parser.parse_args()

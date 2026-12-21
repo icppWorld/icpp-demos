@@ -3,7 +3,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <stdio.h>
 #include <string>
 
 #include "ic_api.h"

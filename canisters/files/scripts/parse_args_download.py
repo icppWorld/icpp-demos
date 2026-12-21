@@ -1,6 +1,7 @@
 """Import command line arguments for the scripts."""
 
 import argparse
+from .arg_types import positive_int
 
 
 def parse_args() -> argparse.Namespace:
@@ -43,9 +44,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--chunksize",
-        type=int,
+        type=positive_int,
         default=2000000,
-        help="Chunk Size used during file download, in bytes",
+        help="Chunk Size used during file download, in bytes; 1 or more",
     )
 
     args = parser.parse_args()

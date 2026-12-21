@@ -227,7 +227,9 @@ jobs:
       - name: keep-api-reference-wasm
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: api-reference-wasm
+          # Another name on a pull request: a fork's code built that wasm, and
+          # a download by name must never find it
+          name: ${{ github.event_name == 'pull_request' && 'api-reference-wasm-pull-request' || 'api-reference-wasm' }}
           path: |
             icpp-demos/canisters/api_reference/build/demo.wasm
             icpp-demos/canisters/api_reference/build/demo.wasm.sha256

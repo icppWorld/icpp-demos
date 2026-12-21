@@ -75,9 +75,12 @@ def main() -> int:
     print(f"--\nDownloading the file: {canister_filename}")
     print(f"--\nSaving to: {local_filename_path}")
 
+    # Write the chunks to a temporary file, and rename it once it is complete: a
+    # new download replaces the local file, and a failed one leaves it as it was
+    part_path = local_filename_path.with_name(local_filename_path.name + ".part")
     done = False
     offset = 0
-    with open(local_filename_path, "ab") as f:
+    with open(part_path, "wb") as f:
         while not done:
             result = extract_variant(
                 canister_instance.file_download_chunk(
@@ -103,6 +106,7 @@ def main() -> int:
                 print("Something went wrong:")
                 print(result)
                 sys.exit(1)
+    part_path.replace(local_filename_path)
 
     # ---------------------------------------------------------------------------
     print(

@@ -90,8 +90,11 @@ jobs:
             ':(glob).mypy.ini' \
             ':(glob).clang-format' \
             ':(glob).github/workflows/verify-dev.yml')
-          echo "Changed files that need the tests: ${changed:-none}"
-          echo "needed=$([ -n "$changed" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # Not printed: the runner reads commands from the output, and the
+          # pull request chooses the file names
+          needed=false
+          if [ -n "$changed" ]; then needed=true; fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
 
       # The inputs when given (a call or a dispatch). On a pull request the
       # branch of the same name, else main.
@@ -129,8 +132,9 @@ jobs:
   verify-dev:
     needs: refs
     # Without this `if`, a failed refs job would skip this one, and a skipped
-    # required check counts as passed: then it runs, and its first step fails
-    if: ${{ !cancelled() && (needs.refs.result != 'success' || needs.refs.outputs.needed == 'true') }}
+    # required check counts as passed: then it runs, and its first step fails.
+    # Skipped only on an explicit 'false': a lost output runs the tests
+    if: ${{ !cancelled() && (needs.refs.result != 'success' || needs.refs.outputs.needed != 'false') }}
     runs-on: ubuntu-latest
 
     env:

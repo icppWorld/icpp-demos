@@ -8,12 +8,19 @@ $ pytest --network=[local/ic] test_apis.py
 
 # pylint: disable=missing-function-docstring, unused-import, unused-argument, wildcard-import, unused-wildcard-import, line-too-long
 
+import os
 import re
-import time
+import subprocess
+import sys
 from pathlib import Path
 from typing import Dict
 import pytest
-from icpp.smoketest import call_canister_api, flatten_candid_text, dict_to_candid_text
+from icpp.smoketest import (
+    IDENTITY_ENV_VAR,
+    call_canister_api,
+    dict_to_candid_text,
+    flatten_candid_text,
+)
 
 # Path to the icp.yaml file
 ICP_YAML_PATH = Path(__file__).parent / "../icp.yaml"
@@ -195,9 +202,11 @@ def test__file_upload_chunk_two_chunks(
 def test__file_upload_chunk_missing_file(
     network: str, identity_default: Dict[str, str]
 ) -> None:
-    # A first chunk at an offset creates the file, with zeros before it. A
-    # new name each run: the canister keeps its files across runs & upgrades
-    filename = f"gap_{time.time_ns()}.bin"
+    # A first chunk at an offset creates the file, with zeros before it. A fixed
+    # name, so repeated runs don't add files to the canister, which can't delete
+    # them. Only the first run on a canister finds the file missing; a later run
+    # writes the same bytes into it again
+    filename = "gap.bin"
     response = call_canister_api(
         icp_yaml_path=ICP_YAML_PATH,
         canister_name=CANISTER_NAME,
@@ -317,3 +326,73 @@ def test__file_upload_chunk_rewrite(
     response = _download(network, filename, 10, 0)
     assert 'chunk = blob "xy"' in response, response
     assert "filesize = 2 : nat64" in response, response
+
+
+def _run_script(
+    script: str, *args: str, network: str, identity: str
+) -> "subprocess.CompletedProcess[str]":
+    """Runs scripts/<script>.py from the canister's folder, as the test identity"""
+    return subprocess.run(
+        [sys.executable, "-m", f"scripts.{script}", "--network", network, *args],
+        cwd=Path(__file__).parent.parent,
+        env={**os.environ, IDENTITY_ENV_VAR: identity},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=300,
+    )
+
+
+def test__scripts_upload_download(network: str, identity: str, tmp_path: Path) -> None:
+    # In chunks, with a last one that is smaller than the others
+    content = bytes(range(256)) * 10
+    source = tmp_path / "source.bin"
+    source.write_bytes(content)
+    # A fixed name: the upload starts it anew on every run
+    filename = "scripts.bin"
+    result = _run_script(
+        "upload",
+        "--chunksize=1000",
+        f"--canister-filename={filename}",
+        str(source),
+        network=network,
+        identity=identity,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    # A second download replaces the local file
+    target = tmp_path / "target.bin"
+    for _ in range(2):
+        result = _run_script(
+            "download",
+            "--chunksize=1000",
+            f"--local-filename={target}",
+            filename,
+            network=network,
+            identity=identity,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert target.read_bytes() == content
+
+    # A failed download leaves the local file as it was
+    result = _run_script(
+        "download",
+        f"--local-filename={target}",
+        "no_such_file.bin",
+        network=network,
+        identity=identity,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Something went wrong" in result.stdout, result.stdout + result.stderr
+    assert target.read_bytes() == content
+
+
+@pytest.mark.parametrize("chunksize", ["0", "-5"])
+def test__scripts_upload_chunksize_refused(
+    network: str, identity: str, chunksize: str
+) -> None:
+    result = _run_script(
+        "upload", f"--chunksize={chunksize}", "x", network=network, identity=identity
+    )
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert f"must be 1 or more, not {chunksize}" in result.stderr, result.stderr

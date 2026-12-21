@@ -83,10 +83,12 @@ all-canister-deploy-local-pytest: icpp-demos-test-identity
 # identity permanently and never restore it.
 # `icp identity principal` exits non-zero for an unknown name, which is an exact
 # check - unlike grepping `icp identity list`.
+# `icp identity new` prints the seed phrase on stdout, which would land in the
+# public CI logs: drop stdout and keep stderr (warnings and errors).
 .PHONY: icpp-demos-test-identity
 icpp-demos-test-identity:
 	@icp identity principal --identity "$(ICPP_PRO_TEST_IDENTITY)" >/dev/null 2>&1 || \
-	  icp identity new "$(ICPP_PRO_TEST_IDENTITY)" --storage plaintext
+	  icp identity new "$(ICPP_PRO_TEST_IDENTITY)" --storage plaintext >/dev/null
 
 # The identity to deploy to mainnet as. It must control the api_reference canister.
 # Read from `.icp-identity`, which is per developer and never committed. Override

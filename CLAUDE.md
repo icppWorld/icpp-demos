@@ -61,7 +61,9 @@ Python environment: the icpp-pro dev env with demos extras —
 
 CI runs the full suite: `verify-dev.yml` (about 40 minutes) runs `make all-tests`
 on every pull request that changes the demos, their scripts or the workflow, and
-icpp-pro's `siblings-verify` calls it on its pushes. It is not a required check.
+icpp-pro's `siblings-verify` calls it on its pushes. Its `verify-dev` check is
+required for `main`; on a pull request that changes none of the files listed in
+the workflow's `refs` job the tests are skipped, which counts as passed.
 Pull request, icpp-pro and icpp-candid are tested at the branches of the same
 name when those exist, else main.
 

@@ -2,32 +2,25 @@ name: verify-dev
 
 # icpp-demos' tests against a development install of icpp-pro & icpp-candid.
 # icpp-pro's siblings-verify workflow calls it (workflow_call) on every push
-# that changes its code; it also runs on every pull request that changes the
-# demos, their scripts or this workflow, and by hand:
+# that changes its code; it also runs on pull requests, and by hand:
 #   gh workflow run verify-dev.yml -R icppWorld/icpp-demos
 #
 # On a pull request, icpp-pro and icpp-candid are tested at the branch of the
 # same name as the pull request's, when they have one, else main: a change that
-# spans repos is tested as a whole. The run takes about 40 minutes; it is not a
-# required check.
+# spans repos is tested as a whole. The run takes about 40 minutes.
+#
+# The workflow starts on every pull request, so that the `verify-dev` check
+# always reports and can be a required check: with a `paths:` filter it would
+# never appear on a docs-only pull request, and block it for good. The refs job
+# decides from the changed files whether the tests are needed. When they are
+# not, the verify-dev job is skipped, which GitHub counts as passed. Do not
+# rename that job: the check goes by its name.
 #
 # Lives here, so that adding or changing it does not change the icpp-pro commit
 # that is being released.
 
 on:
   pull_request:
-    paths:
-      - "canisters/**"
-      - "scripts/**"
-      - "Makefile"
-      - "requirements.txt"
-      - "version_clang.txt"
-      - "pytest.ini"
-      - "pre-commit-*"
-      - ".pylintrc"
-      - ".mypy.ini"
-      - ".clang-format"
-      - ".github/workflows/verify-dev.yml"
   workflow_dispatch:
     inputs:
       icpp-pro-ref:
@@ -69,7 +62,37 @@ jobs:
     outputs:
       icpp-pro-ref: ${{ steps.refs.outputs.icpp-pro-ref }}
       icpp-candid-ref: ${{ steps.refs.outputs.icpp-candid-ref }}
+      # 'false' only on a pull request that changes none of the tested files
+      needed: ${{ steps.changes.outputs.needed || 'true' }}
     steps:
+      # The merge commit of the pull request, and its first parent: the base
+      - name: checkout the pull request
+        if: github.event_name == 'pull_request' && github.repository == 'icppWorld/icpp-demos'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: are the tests needed
+        if: github.event_name == 'pull_request' && github.repository == 'icppWorld/icpp-demos'
+        id: changes
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+            ':(glob)canisters/**' \
+            ':(glob)scripts/**' \
+            ':(glob)Makefile' \
+            ':(glob)requirements.txt' \
+            ':(glob)version_clang.txt' \
+            ':(glob)pytest.ini' \
+            ':(glob)pre-commit-*' \
+            ':(glob).pylintrc' \
+            ':(glob).mypy.ini' \
+            ':(glob).clang-format' \
+            ':(glob).github/workflows/verify-dev.yml')
+          echo "Changed files that need the tests: ${changed:-none}"
+          echo "needed=$([ -n "$changed" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       # The inputs when given (a call or a dispatch). On a pull request the
       # branch of the same name, else main.
       - id: refs
@@ -105,6 +128,9 @@ jobs:
 
   verify-dev:
     needs: refs
+    # Without this `if`, a failed refs job would skip this one, and a skipped
+    # required check counts as passed: then it runs, and its first step fails
+    if: ${{ !cancelled() && (needs.refs.result != 'success' || needs.refs.outputs.needed == 'true') }}
     runs-on: ubuntu-latest
 
     env:
@@ -113,6 +139,12 @@ jobs:
       ICP_CLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
+      - name: the refs job must have passed
+        if: needs.refs.result != 'success'
+        run: |
+          echo "::error::the refs job did not pass, so nothing was tested"
+          exit 1
+
       # https://github.com/marketplace/actions/setup-miniconda
       - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:

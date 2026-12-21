@@ -183,6 +183,24 @@ jobs:
         run: |
           make siblings-verify-demos JOBS=3
 
+      # The wasm a release deploys to the api_reference canister on mainnet
+      # (icpp-pro's README-release-guide.md, Follow up steps): the one the
+      # tests above built and ran, from the canister's only icpp.toml
+      - name: api-reference-wasm
+        shell: bash -l -eo pipefail {0}
+        working-directory: icpp-demos/canisters/api_reference/build
+        run: |
+          sha256sum demo.wasm | tee demo.wasm.sha256
+
+      - name: keep-api-reference-wasm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: api-reference-wasm
+          path: |
+            icpp-demos/canisters/api_reference/build/demo.wasm
+            icpp-demos/canisters/api_reference/build/demo.wasm.sha256
+          if-no-files-found: error
+
       - name: logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

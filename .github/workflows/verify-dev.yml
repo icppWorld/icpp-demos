@@ -2,32 +2,25 @@ name: verify-dev
 
 # icpp-demos' tests against a development install of icpp-pro & icpp-candid.
 # icpp-pro's siblings-verify workflow calls it (workflow_call) on every push
-# that changes its code; it also runs on every pull request that changes the
-# demos, their scripts or this workflow, and by hand:
+# that changes its code; it also runs on pull requests, and by hand:
 #   gh workflow run verify-dev.yml -R icppWorld/icpp-demos
 #
 # On a pull request, icpp-pro and icpp-candid are tested at the branch of the
 # same name as the pull request's, when they have one, else main: a change that
-# spans repos is tested as a whole. The run takes about 40 minutes; it is not a
-# required check.
+# spans repos is tested as a whole. The run takes about 40 minutes.
+#
+# The workflow starts on every pull request, so that the `verify-dev` check
+# always reports and can be a required check: with a `paths:` filter it would
+# never appear on a docs-only pull request, and block it for good. The refs job
+# decides from the changed files whether the tests are needed. When they are
+# not, the verify-dev job is skipped, which GitHub counts as passed. Do not
+# rename that job: the check goes by its name.
 #
 # Lives here, so that adding or changing it does not change the icpp-pro commit
 # that is being released.
 
 on:
   pull_request:
-    paths:
-      - "canisters/**"
-      - "scripts/**"
-      - "Makefile"
-      - "requirements.txt"
-      - "version_clang.txt"
-      - "pytest.ini"
-      - "pre-commit-*"
-      - ".pylintrc"
-      - ".mypy.ini"
-      - ".clang-format"
-      - ".github/workflows/verify-dev.yml"
   workflow_dispatch:
     inputs:
       icpp-pro-ref:
@@ -69,7 +62,40 @@ jobs:
     outputs:
       icpp-pro-ref: ${{ steps.refs.outputs.icpp-pro-ref }}
       icpp-candid-ref: ${{ steps.refs.outputs.icpp-candid-ref }}
+      # 'false' only on a pull request that changes none of the tested files
+      needed: ${{ steps.changes.outputs.needed || 'true' }}
     steps:
+      # The merge commit of the pull request, and its first parent: the base
+      - name: checkout the pull request
+        if: github.event_name == 'pull_request' && github.repository == 'icppWorld/icpp-demos'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: are the tests needed
+        if: github.event_name == 'pull_request' && github.repository == 'icppWorld/icpp-demos'
+        id: changes
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
+            ':(glob)canisters/**' \
+            ':(glob)scripts/**' \
+            ':(glob)Makefile' \
+            ':(glob)requirements.txt' \
+            ':(glob)version_clang.txt' \
+            ':(glob)pytest.ini' \
+            ':(glob)pre-commit-*' \
+            ':(glob).pylintrc' \
+            ':(glob).mypy.ini' \
+            ':(glob).clang-format' \
+            ':(glob).github/workflows/verify-dev.yml')
+          # Not printed: the runner reads commands from the output, and the
+          # pull request chooses the file names
+          needed=false
+          if [ -n "$changed" ]; then needed=true; fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+
       # The inputs when given (a call or a dispatch). On a pull request the
       # branch of the same name, else main.
       - id: refs
@@ -105,6 +131,10 @@ jobs:
 
   verify-dev:
     needs: refs
+    # Without this `if`, a failed refs job would skip this one, and a skipped
+    # required check counts as passed: then it runs, and its first step fails.
+    # Skipped only on an explicit 'false': a lost output runs the tests
+    if: ${{ !cancelled() && (needs.refs.result != 'success' || needs.refs.outputs.needed != 'false') }}
     runs-on: ubuntu-latest
 
     env:
@@ -113,6 +143,12 @@ jobs:
       ICP_CLI_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
+      - name: the refs job must have passed
+        if: needs.refs.result != 'success'
+        run: |
+          echo "::error::the refs job did not pass, so nothing was tested"
+          exit 1
+
       # https://github.com/marketplace/actions/setup-miniconda
       - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
@@ -182,6 +218,26 @@ jobs:
         # timeout (2026-11-30). One core stays free for the networks.
         run: |
           make siblings-verify-demos JOBS=3
+
+      # The wasm a release deploys to the api_reference canister on mainnet
+      # (icpp-pro's README-release-guide.md, Follow up steps): the one the
+      # tests above built and ran, from the canister's only icpp.toml
+      - name: api-reference-wasm
+        shell: bash -l -eo pipefail {0}
+        working-directory: icpp-demos/canisters/api_reference/build
+        run: |
+          sha256sum demo.wasm | tee demo.wasm.sha256
+
+      - name: keep-api-reference-wasm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          # Another name on a pull request: a fork's code built that wasm, and
+          # a download by name must never find it
+          name: ${{ github.event_name == 'pull_request' && 'api-reference-wasm-pull-request' || 'api-reference-wasm' }}
+          path: |
+            icpp-demos/canisters/api_reference/build/demo.wasm
+            icpp-demos/canisters/api_reference/build/demo.wasm.sha256
+          if-no-files-found: error
 
       - name: logs
         if: always()

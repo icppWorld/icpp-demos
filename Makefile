@@ -107,9 +107,20 @@ require-identity:
 	  icp identity list 2>/dev/null | sed 's/^/    /'; \
 	  exit 1; }
 
+# WASM = a demo.wasm that CI built, with its demo.wasm.sha256 next to it (the
+# `api-reference-wasm` artifact of verify-dev; see README-release-guide.md in
+# icpp-pro). It is deployed after its sha256 is checked, and the canister must
+# then run exactly that wasm. The script is icpp-pro's, from the clone next to
+# this repo. Without WASM, the wasm is built here.
+WASM ?=
+SIBLING_ICPP_PRO ?= ../icpp-pro
 .PHONY: api-reference-deploy-ic
 api-reference-deploy-ic: require-identity
+ifneq ($(WASM),)
+	python "$(SIBLING_ICPP_PRO)/scripts/deploy_wasm.py" --canister-dir canisters/api_reference --canister demo --wasm "$(WASM)" --environment ic --identity "$(IDENTITY)"
+else
 	cd canisters/api_reference && icpp build-wasm && icp deploy --environment ic --yes --identity $(IDENTITY)
+endif
 
 .PHONY: all-canister-native
 # The native tests run under a memory guard (icpp run-native): a bug that

@@ -65,13 +65,11 @@ icpp-pro's `siblings-verify` calls it on its pushes. It is not a required check.
 Pull request, icpp-pro and icpp-candid are tested at the branches of the same
 name when those exist, else main.
 
-On the laptop run only the canisters a change touches, e.g.
+Before each push, test the canisters a change touches, e.g.
 `make all-canister-native CANISTERS=files` and
 `make all-canister-deploy-local-pytest CANISTERS=files`. Without `JOBS`, a
 quarter of the cores run at once; each canister builds with every core and
-starts its own local network, so never raise `JOBS` on a laptop. Do not run
-`make all-tests` there, and after a crash or an out-of-memory error never
-restart the same run unchanged.
+starts its own local network, so a higher `JOBS` can exhaust the machine.
 
 ## Contributing
 

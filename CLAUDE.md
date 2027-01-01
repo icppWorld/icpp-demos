@@ -8,8 +8,8 @@ code in this repository.
 icpp-demos holds the example C++ smart contracts for
 [icpp-pro](https://icpp-pro.onicai.com). Every subfolder of `canisters/` is a
 standalone icpp-pro project (`icpp.toml` + `icp.yaml` + `src/` + `native/` +
-`test/` + `demo.sh`): `api_reference`, `counter`, `counter4me`, `counters`,
-`files`, `icrc1_client`, `memory`.
+`test/`, and a `demo.sh` in all but `icrc1_client`): `api_reference`,
+`counter`, `counter4me`, `counters`, `files`, `icrc1_client`, `memory`.
 
 This repo is part of the icpp-pro repo family. The feature-development and
 release process lives in `../icpp-pro/README-feature-guide.md` — follow it
@@ -28,8 +28,8 @@ when a change here relates to an icpp-pro feature or release.
 - **Verification target**: `make all-tests` here is the "demos" leg of
   icpp-pro's `make siblings-verify-api` / `siblings-verify-full`.
 - The `files` canister is the default subject of icpp-pro's
-  `make upgrade-test`: its tests write files and re-verify them after a
-  canister upgrade via the `run_after_upgrade` pytest marker.
+  `make upgrade-test-demos-files`: its tests write files and re-verify them
+  after a canister upgrade via the `run_after_upgrade` pytest marker.
 
 ## Common Commands
 
@@ -60,12 +60,12 @@ Python environment: the icpp-pro dev env with demos extras —
 ## What runs where
 
 CI runs the full suite: `verify-dev.yml` (about 40 minutes) runs `make all-tests`
-on every pull request that changes the demos, their scripts or the workflow, and
-icpp-pro's `siblings-verify` calls it on its pushes. Its `verify-dev` check is
-required for `main`; on a pull request that changes none of the files listed in
-the workflow's `refs` job the tests are skipped, which counts as passed.
-Pull request, icpp-pro and icpp-candid are tested at the branches of the same
-name when those exist, else main.
+on every pull request, except one that changes only files that no test reads
+(the `*.md` and `LICENSE*` files in the root, and `.github/dependabot.yml`).
+icpp-pro's `siblings-verify` workflow calls it too, and says at its top when.
+The `verify-dev` check is required for `main`; skipped tests count as passed.
+On a pull request, icpp-pro and icpp-candid are tested at the branch of the same
+name when it exists, else `main`; for a pull request from a fork, always `main`.
 
 Before each push, test the canisters a change touches, e.g.
 `make all-canister-native CANISTERS=files` and

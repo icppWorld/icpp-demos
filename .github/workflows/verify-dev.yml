@@ -1,13 +1,14 @@
 name: verify-dev
 
 # icpp-demos' tests against a development install of icpp-pro & icpp-candid.
-# icpp-pro's siblings-verify workflow calls it (workflow_call) on every push
-# that changes its code; it also runs on pull requests, and by hand:
+# icpp-pro's siblings-verify workflow calls it (workflow_call), and says at its
+# top when; it also runs on pull requests, and by hand:
 #   gh workflow run verify-dev.yml -R icppWorld/icpp-demos
 #
 # On a pull request, icpp-pro and icpp-candid are tested at the branch of the
 # same name as the pull request's, when they have one, else main: a change that
-# spans repos is tested as a whole. The run takes about 40 minutes.
+# spans repos is tested as a whole. For a pull request from a fork it is always
+# main. The run takes about 40 minutes.
 #
 # The workflow starts on every pull request, so that the `verify-dev` check
 # always reports and can be a required check: with a `paths:` filter it would
@@ -62,7 +63,7 @@ jobs:
     outputs:
       icpp-pro-ref: ${{ steps.refs.outputs.icpp-pro-ref }}
       icpp-candid-ref: ${{ steps.refs.outputs.icpp-candid-ref }}
-      # 'false' only on a pull request that changes none of the tested files
+      # 'false' only on a pull request that changes only files that no test reads
       needed: ${{ steps.changes.outputs.needed || 'true' }}
     steps:
       # The merge commit of the pull request, and its first parent: the base
@@ -78,18 +79,13 @@ jobs:
         id: changes
         run: |
           set -euo pipefail
-          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
-            ':(glob)canisters/**' \
-            ':(glob)scripts/**' \
-            ':(glob)Makefile' \
-            ':(glob)requirements.txt' \
-            ':(glob)version_clang.txt' \
-            ':(glob)pytest.ini' \
-            ':(glob)pre-commit-*' \
-            ':(glob).pylintrc' \
-            ':(glob).mypy.ini' \
-            ':(glob).clang-format' \
-            ':(glob).github/workflows/verify-dev.yml')
+          # Every file, except these in the root and .github, which no test
+          # reads (a glob's * stops at a /): a file that is new here, such as a
+          # GNUmakefile or a conftest.py, starts the tests
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- . \
+            ':(exclude,glob)*.md' \
+            ':(exclude,glob)LICENSE*' \
+            ':(exclude,glob).github/dependabot.yml')
           # Not printed: the runner reads commands from the output, and the
           # pull request chooses the file names
           needed=false
@@ -187,11 +183,11 @@ jobs:
       # -------------------------------------------------------------------
 
       - name: install
-        shell: bash -l {0} # activates the default conda environment ('test')
+        shell: bash -l -eo pipefail {0} # -l activates the default conda environment ('test')
         working-directory: icpp-pro
         run: |
           sudo apt-get update
-          sudo apt-get install build-essential
+          sudo apt-get install -y build-essential
           make install-icp
           make install-python-w-demos
           make install-clang-ubuntu
@@ -203,15 +199,21 @@ jobs:
 
       # The release notes state what was tested
       - name: versions
-        shell: bash -l {0}
+        shell: bash -l -eo pipefail {0}
         run: |
-          echo "icpp-demos  : $(git -C icpp-demos rev-parse HEAD)"
-          echo "icpp-pro    : $(git -C icpp-pro rev-parse HEAD)"
-          echo "icpp-candid : $(git -C icpp-pro/icpp-candid rev-parse HEAD)"
-          echo "icpp        : $(icpp --version | head -1)"
+          # Assigned first: a failure inside the argument of echo is ignored
+          demos=$(git -C icpp-demos rev-parse HEAD)
+          pro=$(git -C icpp-pro rev-parse HEAD)
+          candid=$(git -C icpp-pro/icpp-candid rev-parse HEAD)
+          icpp=$(icpp --version)
+          icpp=${icpp%%$'\n'*} # its first line
+          echo "icpp-demos  : $demos"
+          echo "icpp-pro    : $pro"
+          echo "icpp-candid : $candid"
+          echo "icpp        : $icpp"
 
       - name: siblings-verify-demos
-        shell: bash -l {0}
+        shell: bash -l -eo pipefail {0}
         working-directory: icpp-pro
         # JOBS=3 on the 4-core runner: with 4 canisters (and 4 PocketIC
         # networks) at once, a trivial call once took over the 30 s call
